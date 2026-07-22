@@ -43,20 +43,47 @@
      figuring out "I pressed it but heard nothing" on a specific device.
      ---------------------------------------------------------------------- */
   const DEBUG = /[?&]debug/i.test(location.search);
-  let diagEl = null;
+  let diagEl = null, diagLog = null;
+
+  // A short WebAudio beep — proves whether the browser can output ANY sound.
+  // If you hear the beep but not the reading, it's the chosen voice (switch it);
+  // if you hear neither, it's system/tab volume or the wrong output device.
+  function playBeep() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 440;
+      gain.gain.value = 0.15;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, 500);
+      diag("beep played (WebAudio) — did you hear it?");
+    } catch (e) { diag("beep failed: " + e.message); }
+  }
+
   function diag(msg) {
     if (!DEBUG) return;
     if (!diagEl) {
       diagEl = document.createElement("div");
       diagEl.id = "diag";
       diagEl.style.cssText =
-        "position:fixed;left:8px;bottom:8px;z-index:9999;max-width:92vw;max-height:42vh;" +
-        "overflow:auto;background:#000;color:#0f0;font:12px/1.45 monospace;" +
-        "padding:8px 10px;border-radius:8px;white-space:pre-wrap;opacity:.92;";
+        "position:fixed;left:8px;bottom:8px;z-index:9999;max-width:92vw;background:#000;" +
+        "color:#0f0;font:12px/1.45 monospace;padding:8px 10px;border-radius:8px;opacity:.93;";
+      const btn = document.createElement("button");
+      btn.textContent = "🔔 Beep test (is my audio working?)";
+      btn.style.cssText = "display:block;margin:0 0 6px;font:12px monospace;cursor:pointer;";
+      btn.addEventListener("click", playBeep);
+      diagLog = document.createElement("pre");
+      diagLog.style.cssText = "margin:0;max-height:38vh;overflow:auto;white-space:pre-wrap;";
+      diagEl.appendChild(btn);
+      diagEl.appendChild(diagLog);
       document.body.appendChild(diagEl);
     }
-    diagEl.textContent += "[" + new Date().toLocaleTimeString() + "] " + msg + "\n";
-    diagEl.scrollTop = diagEl.scrollHeight;
+    diagLog.textContent += "[" + new Date().toLocaleTimeString() + "] " + msg + "\n";
+    diagLog.scrollTop = diagLog.scrollHeight;
   }
   if (DEBUG) {
     window.addEventListener("error", (e) => diag("JS error: " + e.message));
@@ -78,12 +105,19 @@
     // US/UK English tend to be the highest quality on most devices.
     if (/en[-_](us|gb)/i.test(v.lang || "")) score += 6;
 
+    // Prefer LOCAL voices: they need no network so they play reliably, and on
+    // Mac/iPhone/Android the local voices ARE the natural-sounding ones. On
+    // desktop Chrome the "Google" voices are network-based and on Windows they
+    // often fire their events but play NO audio — so a reliable local voice is
+    // the safer default. (Users can still pick any voice from the menu.)
+    if (v.localService) score += 28;
+
     // Reward known "natural / neural" voice families.
     if (/natural|neural/.test(name)) score += 30;
-    if (/google/.test(name)) score += 22;
     if (/siri|premium|enhanced/.test(name)) score += 20;
+    if (/google/.test(name)) score += 12;
     // Nice-sounding named voices across platforms.
-    if (/samantha|aria|jenny|libby|sonia|guy|ava|allison|nicky/.test(name)) score += 10;
+    if (/samantha|aria|jenny|libby|sonia|guy|ava|allison|nicky|zira|david|mark/.test(name)) score += 10;
 
     if (v.default) score += 4;
 
@@ -265,7 +299,8 @@
       synth.speak(u);
     });
     synth.resume(); // nudge in case the engine came up paused
-    diag("queued " + chunks.length + " chunk(s); voice=" + (voice ? voice.name + " [" + voice.lang + "]" : "browser default"));
+    diag("queued " + chunks.length + " chunk(s); voice=" +
+      (voice ? voice.name + " [" + voice.lang + "] " + (voice.localService ? "LOCAL" : "NETWORK") : "browser default"));
 
     // If nothing actually starts, gently remind about volume / silent switch.
     setTimeout(() => {
