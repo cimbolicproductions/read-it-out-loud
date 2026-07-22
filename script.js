@@ -37,60 +37,6 @@
   let resumeTimer = null; // guards against Chrome's ~15s auto-pause bug
 
   /* -------------------------------------------------------------------------
-     DIAGNOSTICS
-     Open the page with "?debug" (e.g. .../index.html?debug) to show a little
-     black box that reports exactly what the speech engine is doing. Great for
-     figuring out "I pressed it but heard nothing" on a specific device.
-     ---------------------------------------------------------------------- */
-  const DEBUG = /[?&]debug/i.test(location.search);
-  let diagEl = null, diagLog = null;
-
-  // A short WebAudio beep — proves whether the browser can output ANY sound.
-  // If you hear the beep but not the reading, it's the chosen voice (switch it);
-  // if you hear neither, it's system/tab volume or the wrong output device.
-  function playBeep() {
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new Ctx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = 440;
-      gain.gain.value = 0.15;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      setTimeout(() => { osc.stop(); ctx.close(); }, 500);
-      diag("beep played (WebAudio) — did you hear it?");
-    } catch (e) { diag("beep failed: " + e.message); }
-  }
-
-  function diag(msg) {
-    if (!DEBUG) return;
-    if (!diagEl) {
-      diagEl = document.createElement("div");
-      diagEl.id = "diag";
-      diagEl.style.cssText =
-        "position:fixed;left:8px;bottom:8px;z-index:9999;max-width:92vw;background:#000;" +
-        "color:#0f0;font:12px/1.45 monospace;padding:8px 10px;border-radius:8px;opacity:.93;";
-      const btn = document.createElement("button");
-      btn.textContent = "🔔 Beep test (is my audio working?)";
-      btn.style.cssText = "display:block;margin:0 0 6px;font:12px monospace;cursor:pointer;";
-      btn.addEventListener("click", playBeep);
-      diagLog = document.createElement("pre");
-      diagLog.style.cssText = "margin:0;max-height:38vh;overflow:auto;white-space:pre-wrap;";
-      diagEl.appendChild(btn);
-      diagEl.appendChild(diagLog);
-      document.body.appendChild(diagEl);
-    }
-    diagLog.textContent += "[" + new Date().toLocaleTimeString() + "] " + msg + "\n";
-    diagLog.scrollTop = diagLog.scrollHeight;
-  }
-  if (DEBUG) {
-    window.addEventListener("error", (e) => diag("JS error: " + e.message));
-    diag("Speech supported. Waiting for voices…");
-  }
-
-  /* -------------------------------------------------------------------------
      VOICE SELECTION
      scoreVoice() ranks each available voice so we can auto-pick the most
      natural-sounding one. This is the single most impactful knob for the
@@ -105,17 +51,16 @@
     // US/UK English tend to be the highest quality on most devices.
     if (/en[-_](us|gb)/i.test(v.lang || "")) score += 6;
 
-    // Prefer LOCAL voices: they need no network so they play reliably, and on
-    // Mac/iPhone/Android the local voices ARE the natural-sounding ones. On
-    // desktop Chrome the "Google" voices are network-based and on Windows they
-    // often fire their events but play NO audio — so a reliable local voice is
-    // the safer default. (Users can still pick any voice from the menu.)
-    if (v.localService) score += 28;
-
-    // Reward known "natural / neural" voice families.
+    // Reward known "natural / neural" voice families — the whole point of the
+    // "as natural as possible" goal.
     if (/natural|neural/.test(name)) score += 30;
+    if (/google/.test(name)) score += 22;
     if (/siri|premium|enhanced/.test(name)) score += 20;
-    if (/google/.test(name)) score += 12;
+
+    // Gentle nudge toward local voices as a tiebreaker: they need no network,
+    // and on Mac/iPhone/Android the local voices ARE the natural ones (Siri,
+    // Samantha). Small enough that it won't override a nicer network voice.
+    if (v.localService) score += 10;
     // Nice-sounding named voices across platforms.
     if (/samantha|aria|jenny|libby|sonia|guy|ava|allison|nicky|zira|david|mark/.test(name)) score += 10;
 
@@ -143,7 +88,6 @@
 
     // The best-scoring voice is first, so select it by default.
     els.voiceSelect.value = "0";
-    diag("voices loaded: " + voices.length + " (top: " + (voices[0] ? voices[0].name : "none") + ")");
   }
 
   // Voices sometimes aren't ready on the very first click — reload if empty.
@@ -280,17 +224,16 @@
       };
 
       if (idx === 0) {
-        u.onstart = () => { started = true; diag("speaking started"); setSpeakingUI(true); keepAlive(); };
+        u.onstart = () => { started = true; setSpeakingUI(true); keepAlive(); };
       }
 
       // When the final chunk ends, reset everything.
       if (idx === chunks.length - 1) {
-        u.onend = () => { diag("speaking ended"); setSpeakingUI(false); clearHighlight(); clearInterval(resumeTimer); };
+        u.onend = () => { setSpeakingUI(false); clearHighlight(); clearInterval(resumeTimer); };
       }
 
       u.onerror = (e) => {
         const err = (e && e.error) || "unknown";
-        diag("speech error: " + err);
         setSpeakingUI(false);
         clearInterval(resumeTimer);
         if (err !== "canceled" && err !== "interrupted") showAudioHint(true);
@@ -299,15 +242,10 @@
       synth.speak(u);
     });
     synth.resume(); // nudge in case the engine came up paused
-    diag("queued " + chunks.length + " chunk(s); voice=" +
-      (voice ? voice.name + " [" + voice.lang + "] " + (voice.localService ? "LOCAL" : "NETWORK") : "browser default"));
 
     // If nothing actually starts, gently remind about volume / silent switch.
     setTimeout(() => {
-      if (!started && !synth.speaking && !synth.pending) {
-        diag("no audio after 1.5s — showing hint");
-        showAudioHint(true);
-      }
+      if (!started && !synth.speaking && !synth.pending) showAudioHint(true);
     }, 1500);
   }
 
@@ -321,7 +259,6 @@
     showAudioHint(false);
     ensureVoices();
     renderWords(text);
-    diag("Read pressed. voices=" + voices.length + " speaking=" + synth.speaking);
 
     if (synth.speaking || synth.pending) {
       // We're interrupting ongoing speech. Cancelling then speaking in the same
