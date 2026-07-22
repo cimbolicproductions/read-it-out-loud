@@ -15,6 +15,23 @@
 <body>
   <div class="stars" aria-hidden="true"></div>
 
+  <!-- Outer-space scene: dinosaurs, planets, comets, and cool space rocks.
+       Purely decorative (emoji, no image files) so it stays free & offline. -->
+  <div class="space" aria-hidden="true">
+    <span class="floaty" style="--x:6%;  --y:14%; --s:2.6rem; --dur:9s;  --delay:0s;">🪐</span>
+    <span class="floaty" style="--x:88%; --y:10%; --s:2.9rem; --dur:11s; --delay:.6s;">🦕</span>
+    <span class="floaty" style="--x:78%; --y:70%; --s:2.4rem; --dur:8s;  --delay:1.2s;">🦖</span>
+    <span class="floaty" style="--x:12%; --y:72%; --s:2.2rem; --dur:10s; --delay:.3s;">🪨</span>
+    <span class="floaty" style="--x:50%; --y:6%;  --s:1.9rem; --dur:12s; --delay:1.8s;">☄️</span>
+    <span class="floaty" style="--x:92%; --y:44%; --s:2.1rem; --dur:9.5s;--delay:.9s;">🌕</span>
+    <span class="floaty" style="--x:4%;  --y:42%; --s:1.8rem; --dur:10.5s;--delay:1.4s;">🌑</span>
+    <span class="floaty" style="--x:30%; --y:88%; --s:2rem;   --dur:8.5s;--delay:.2s;">🚀</span>
+    <span class="floaty" style="--x:66%; --y:90%; --s:1.7rem; --dur:11.5s;--delay:1s;">🪨</span>
+    <span class="floaty" style="--x:20%; --y:4%;  --s:1.5rem; --dur:7.5s;--delay:.7s;">⭐</span>
+    <span class="floaty" style="--x:96%; --y:80%; --s:1.5rem; --dur:9s;  --delay:1.6s;">🌟</span>
+    <span class="floaty" style="--x:44%; --y:78%; --s:1.6rem; --dur:10s; --delay:.5s;">🌌</span>
+  </div>
+
   <main class="app">
     <header class="hero">
       <h1 class="title"><span class="wave">🗣️</span> Read It Out Loud!</h1>
@@ -41,12 +58,12 @@
 
       <p class="examples-label">✨ Or tap one to try:</p>
       <div id="examples" class="examples" role="group" aria-label="Example phrases">
-        <button type="button" class="chip">The cat sat on the mat.</button>
-        <button type="button" class="chip">I love ice cream! 🍦</button>
-        <button type="button" class="chip">Twinkle twinkle little star.</button>
-        <button type="button" class="chip">Dinosaurs are awesome! 🦕</button>
-        <button type="button" class="chip">Can I have a cookie please?</button>
-        <button type="button" class="chip">A, B, C, D, E, F, G.</button>
+        <button type="button" class="chip">Hello! How are you?</button>
+        <button type="button" class="chip">Thank you very much.</button>
+        <button type="button" class="chip">I love you! ❤️</button>
+        <button type="button" class="chip">Good morning!</button>
+        <button type="button" class="chip">What is your name?</button>
+        <button type="button" class="chip">Please and thank you.</button>
       </div>
     </section>
 
@@ -58,6 +75,11 @@
         <span class="btn-emoji">⏹️</span> Stop
       </button>
     </div>
+
+    <p id="audioHint" class="audio-hint" hidden>
+      🔊 Can't hear it? Turn your volume up and make sure this tab isn't muted.
+      For the best voices, use <strong>Chrome</strong>, <strong>Edge</strong>, or <strong>Safari</strong>.
+    </p>
 
     <!-- The words appear here, and light up as they are read -->
     <section id="stage" class="card stage" hidden aria-live="polite">

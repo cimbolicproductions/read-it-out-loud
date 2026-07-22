@@ -28,25 +28,60 @@ body {
   margin: 0;
   font-family: "Fredoka", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   color: var(--ink);
-  background: linear-gradient(160deg, #a18bff 0%, #7c4dff 40%, #ff7ac2 100%);
+  /* Deep outer-space sky with a couple of colorful nebula glows */
+  background:
+    radial-gradient(ellipse at 18% 12%, rgba(124, 77, 255, 0.55) 0%, transparent 45%),
+    radial-gradient(ellipse at 82% 18%, rgba(255, 95, 162, 0.40) 0%, transparent 42%),
+    radial-gradient(ellipse at 50% 95%, rgba(46, 130, 220, 0.40) 0%, transparent 50%),
+    linear-gradient(180deg, #0b0b2e 0%, #070718 60%, #04040f 100%);
   background-attachment: fixed;
   min-height: 100%;
   padding: clamp(12px, 3vw, 28px);
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Playful floating dots in the background */
+/* Twinkling starfield */
 .stars {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background-image:
-    radial-gradient(circle, rgba(255,255,255,0.6) 3px, transparent 4px),
-    radial-gradient(circle, rgba(255,255,255,0.35) 2px, transparent 3px);
-  background-size: 120px 120px, 70px 70px;
-  background-position: 0 0, 40px 60px;
-  opacity: 0.5;
+    radial-gradient(circle, rgba(255,255,255,0.9) 1.4px, transparent 2px),
+    radial-gradient(circle, rgba(255,255,255,0.6) 1px, transparent 1.6px),
+    radial-gradient(circle, rgba(255,255,255,0.45) 1px, transparent 1.4px);
+  background-size: 140px 140px, 90px 90px, 60px 60px;
+  background-position: 0 0, 40px 60px, 20px 30px;
+  opacity: 0.85;
+  animation: twinkle 4s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 0.55; }
+}
+
+/* Floating space objects (dinos, planets, comets, rocks) */
+.space {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.floaty {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  font-size: var(--s, 2rem);
+  line-height: 1;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+  animation: drift var(--dur, 10s) ease-in-out var(--delay, 0s) infinite;
+  will-change: transform;
+}
+@keyframes drift {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50%      { transform: translateY(-18px) rotate(4deg); }
 }
 
 .app {
@@ -66,7 +101,8 @@ body {
   font-size: clamp(2rem, 7vw, 3.4rem);
   font-weight: 700;
   margin: 0;
-  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.15);
+  color: #fff;
+  text-shadow: 0 0 18px rgba(160, 130, 255, 0.9), 0 0 34px rgba(255, 95, 162, 0.6), 0 4px 0 rgba(0, 0, 0, 0.25);
   line-height: 1.1;
 }
 
@@ -266,6 +302,18 @@ body {
   text-align: center;
 }
 
+.audio-hint {
+  margin: 0;
+  text-align: center;
+  background: rgba(255, 248, 225, 0.95);
+  color: #7a5c00;
+  border: 3px solid var(--yellow);
+  border-radius: 16px;
+  padding: 12px 16px;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
 .sr-only {
   position: absolute;
   width: 1px; height: 1px;
@@ -277,5 +325,6 @@ body {
 
 /* Respect users who prefer less motion */
 @media (prefers-reduced-motion: reduce) {
-  .wave, .btn-speak.is-speaking, .reading .word { animation: none !important; transition: none !important; }
+  .wave, .btn-speak.is-speaking, .reading .word,
+  .stars, .floaty { animation: none !important; transition: none !important; }
 }

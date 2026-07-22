@@ -20,6 +20,7 @@
     examples: document.getElementById("examples"),
     speedBtns: Array.from(document.querySelectorAll(".speed-btn")),
     noSupport: document.getElementById("noSupport"),
+    audioHint: document.getElementById("audioHint"),
   };
 
   // If the browser has no speech engine, show a friendly message and stop.
@@ -81,6 +82,11 @@
 
     // The best-scoring voice is first, so select it by default.
     els.voiceSelect.value = "0";
+  }
+
+  // Voices sometimes aren't ready on the very first click — reload if empty.
+  function ensureVoices() {
+    if (!voices.length) loadVoices();
   }
 
   // Voices load asynchronously in most browsers — listen for them.
@@ -183,6 +189,10 @@
     }, 10000);
   }
 
+  function showAudioHint(show) {
+    if (els.audioHint) els.audioHint.hidden = !show;
+  }
+
   function speak() {
     const text = els.text.value.trim();
     if (!text) {
@@ -190,37 +200,60 @@
       return;
     }
 
-    synth.cancel(); // stop anything already playing
+    showAudioHint(false);
+    ensureVoices();  // make sure the voice list is ready
+    synth.cancel();  // stop anything already playing
+    synth.resume();  // wake the engine if it was left paused (a silent state)
     renderWords(text);
 
     const voice = currentVoice();
     const chunks = splitIntoChunks(text);
+    let started = false;
 
-    chunks.forEach((chunk, idx) => {
-      const u = new SpeechSynthesisUtterance(chunk.text);
-      if (voice) u.voice = voice;
-      u.rate = selectedRate;
-      u.pitch = 1.05; // a touch bright and friendly
-      u.volume = 1;
+    // Chrome quirk: calling speak() in the same tick as cancel() can be
+    // silently swallowed. A short delay lets the engine reset first so audio
+    // reliably plays — this is the usual fix for "I pressed it but heard nothing."
+    setTimeout(() => {
+      chunks.forEach((chunk, idx) => {
+        const u = new SpeechSynthesisUtterance(chunk.text);
+        if (voice) u.voice = voice;
+        u.lang = (voice && voice.lang) || "en-US";
+        u.rate = selectedRate;
+        u.pitch = 1.05; // a touch bright and friendly
+        u.volume = 1;
 
-      // Highlight the word being spoken (charIndex is relative to this chunk).
-      u.onboundary = (e) => {
-        if (e.name === "word" || e.name === undefined) {
-          highlightAt(chunk.start + (e.charIndex || 0));
+        // Highlight the word being spoken (charIndex is relative to this chunk).
+        u.onboundary = (e) => {
+          if (e.name === "word" || e.name === undefined) {
+            highlightAt(chunk.start + (e.charIndex || 0));
+          }
+        };
+
+        if (idx === 0) {
+          u.onstart = () => { started = true; setSpeakingUI(true); keepAlive(); };
         }
-      };
 
-      if (idx === 0) u.onstart = () => { setSpeakingUI(true); keepAlive(); };
+        // When the final chunk ends, reset everything.
+        if (idx === chunks.length - 1) {
+          u.onend = () => { setSpeakingUI(false); clearHighlight(); clearInterval(resumeTimer); };
+        }
 
-      // When the final chunk ends, reset everything.
-      if (idx === chunks.length - 1) {
-        u.onend = () => { setSpeakingUI(false); clearHighlight(); clearInterval(resumeTimer); };
-      }
+        u.onerror = (e) => {
+          setSpeakingUI(false);
+          clearInterval(resumeTimer);
+          const err = e && e.error;
+          if (err && err !== "canceled" && err !== "interrupted") showAudioHint(true);
+        };
 
-      u.onerror = () => { setSpeakingUI(false); clearInterval(resumeTimer); };
+        synth.speak(u);
+      });
+      synth.resume(); // belt-and-suspenders against a paused engine
 
-      synth.speak(u);
-    });
+      // If nothing actually started, gently remind about volume / browser support.
+      setTimeout(() => {
+        if (!started && !synth.speaking && !synth.pending) showAudioHint(true);
+      }, 1400);
+    }, 90);
   }
 
   function stop() {
@@ -228,6 +261,7 @@
     clearInterval(resumeTimer);
     setSpeakingUI(false);
     clearHighlight();
+    showAudioHint(false);
   }
 
   /* -------------------------------------------------------------------------
