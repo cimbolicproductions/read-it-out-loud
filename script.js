@@ -37,6 +37,33 @@
   let resumeTimer = null; // guards against Chrome's ~15s auto-pause bug
 
   /* -------------------------------------------------------------------------
+     DIAGNOSTICS
+     Open the page with "?debug" (e.g. .../index.html?debug) to show a little
+     black box that reports exactly what the speech engine is doing. Great for
+     figuring out "I pressed it but heard nothing" on a specific device.
+     ---------------------------------------------------------------------- */
+  const DEBUG = /[?&]debug/i.test(location.search);
+  let diagEl = null;
+  function diag(msg) {
+    if (!DEBUG) return;
+    if (!diagEl) {
+      diagEl = document.createElement("div");
+      diagEl.id = "diag";
+      diagEl.style.cssText =
+        "position:fixed;left:8px;bottom:8px;z-index:9999;max-width:92vw;max-height:42vh;" +
+        "overflow:auto;background:#000;color:#0f0;font:12px/1.45 monospace;" +
+        "padding:8px 10px;border-radius:8px;white-space:pre-wrap;opacity:.92;";
+      document.body.appendChild(diagEl);
+    }
+    diagEl.textContent += "[" + new Date().toLocaleTimeString() + "] " + msg + "\n";
+    diagEl.scrollTop = diagEl.scrollHeight;
+  }
+  if (DEBUG) {
+    window.addEventListener("error", (e) => diag("JS error: " + e.message));
+    diag("Speech supported. Waiting for voices…");
+  }
+
+  /* -------------------------------------------------------------------------
      VOICE SELECTION
      scoreVoice() ranks each available voice so we can auto-pick the most
      natural-sounding one. This is the single most impactful knob for the
@@ -82,6 +109,7 @@
 
     // The best-scoring voice is first, so select it by default.
     els.voiceSelect.value = "0";
+    diag("voices loaded: " + voices.length + " (top: " + (voices[0] ? voices[0].name : "none") + ")");
   }
 
   // Voices sometimes aren't ready on the very first click — reload if empty.
@@ -193,6 +221,61 @@
     if (els.audioHint) els.audioHint.hidden = !show;
   }
 
+  // Build and queue the utterances. This MUST be able to run synchronously
+  // inside the click handler — Safari and iOS only allow speech that starts
+  // directly from a user gesture, so we never bury the first speak() in a
+  // setTimeout on a fresh play.
+  function speakNow(text) {
+    const voice = currentVoice();
+    const chunks = splitIntoChunks(text);
+    let started = false;
+
+    chunks.forEach((chunk, idx) => {
+      const u = new SpeechSynthesisUtterance(chunk.text);
+      if (voice) u.voice = voice;
+      u.lang = (voice && voice.lang) || "en-US";
+      u.rate = selectedRate;
+      u.pitch = 1.05; // a touch bright and friendly
+      u.volume = 1;
+
+      // Highlight the word being spoken (charIndex is relative to this chunk).
+      u.onboundary = (e) => {
+        if (e.name === "word" || e.name === undefined) {
+          highlightAt(chunk.start + (e.charIndex || 0));
+        }
+      };
+
+      if (idx === 0) {
+        u.onstart = () => { started = true; diag("speaking started"); setSpeakingUI(true); keepAlive(); };
+      }
+
+      // When the final chunk ends, reset everything.
+      if (idx === chunks.length - 1) {
+        u.onend = () => { diag("speaking ended"); setSpeakingUI(false); clearHighlight(); clearInterval(resumeTimer); };
+      }
+
+      u.onerror = (e) => {
+        const err = (e && e.error) || "unknown";
+        diag("speech error: " + err);
+        setSpeakingUI(false);
+        clearInterval(resumeTimer);
+        if (err !== "canceled" && err !== "interrupted") showAudioHint(true);
+      };
+
+      synth.speak(u);
+    });
+    synth.resume(); // nudge in case the engine came up paused
+    diag("queued " + chunks.length + " chunk(s); voice=" + (voice ? voice.name + " [" + voice.lang + "]" : "browser default"));
+
+    // If nothing actually starts, gently remind about volume / silent switch.
+    setTimeout(() => {
+      if (!started && !synth.speaking && !synth.pending) {
+        diag("no audio after 1.5s — showing hint");
+        showAudioHint(true);
+      }
+    }, 1500);
+  }
+
   function speak() {
     const text = els.text.value.trim();
     if (!text) {
@@ -201,59 +284,21 @@
     }
 
     showAudioHint(false);
-    ensureVoices();  // make sure the voice list is ready
-    synth.cancel();  // stop anything already playing
-    synth.resume();  // wake the engine if it was left paused (a silent state)
+    ensureVoices();
     renderWords(text);
+    diag("Read pressed. voices=" + voices.length + " speaking=" + synth.speaking);
 
-    const voice = currentVoice();
-    const chunks = splitIntoChunks(text);
-    let started = false;
-
-    // Chrome quirk: calling speak() in the same tick as cancel() can be
-    // silently swallowed. A short delay lets the engine reset first so audio
-    // reliably plays — this is the usual fix for "I pressed it but heard nothing."
-    setTimeout(() => {
-      chunks.forEach((chunk, idx) => {
-        const u = new SpeechSynthesisUtterance(chunk.text);
-        if (voice) u.voice = voice;
-        u.lang = (voice && voice.lang) || "en-US";
-        u.rate = selectedRate;
-        u.pitch = 1.05; // a touch bright and friendly
-        u.volume = 1;
-
-        // Highlight the word being spoken (charIndex is relative to this chunk).
-        u.onboundary = (e) => {
-          if (e.name === "word" || e.name === undefined) {
-            highlightAt(chunk.start + (e.charIndex || 0));
-          }
-        };
-
-        if (idx === 0) {
-          u.onstart = () => { started = true; setSpeakingUI(true); keepAlive(); };
-        }
-
-        // When the final chunk ends, reset everything.
-        if (idx === chunks.length - 1) {
-          u.onend = () => { setSpeakingUI(false); clearHighlight(); clearInterval(resumeTimer); };
-        }
-
-        u.onerror = (e) => {
-          setSpeakingUI(false);
-          clearInterval(resumeTimer);
-          const err = e && e.error;
-          if (err && err !== "canceled" && err !== "interrupted") showAudioHint(true);
-        };
-
-        synth.speak(u);
-      });
-      synth.resume(); // belt-and-suspenders against a paused engine
-
-      // If nothing actually started, gently remind about volume / browser support.
-      setTimeout(() => {
-        if (!started && !synth.speaking && !synth.pending) showAudioHint(true);
-      }, 1400);
-    }, 90);
+    if (synth.speaking || synth.pending) {
+      // We're interrupting ongoing speech. Cancelling then speaking in the same
+      // tick can be swallowed by Chrome, so defer just this case.
+      synth.cancel();
+      setTimeout(() => speakNow(text), 130);
+    } else {
+      // Fresh play: stay INSIDE the user gesture so iOS/Safari will allow it.
+      synth.cancel();  // harmless no-op here
+      synth.resume();  // unpause if a previous run left it paused (silent)
+      speakNow(text);
+    }
   }
 
   function stop() {
