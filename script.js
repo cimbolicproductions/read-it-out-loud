@@ -1,0 +1,265 @@
+/* ===========================================================================
+   Read It Out Loud! — speech logic
+   Uses the browser's built-in Web Speech API (speechSynthesis). No server,
+   no API keys, no cost. Voice quality comes from the device's own voices.
+   ========================================================================= */
+
+(function () {
+  "use strict";
+
+  const synth = window.speechSynthesis;
+
+  // --- Grab the page elements we need ---
+  const els = {
+    text: document.getElementById("text"),
+    speakBtn: document.getElementById("speakBtn"),
+    stopBtn: document.getElementById("stopBtn"),
+    stage: document.getElementById("stage"),
+    reading: document.getElementById("reading"),
+    voiceSelect: document.getElementById("voiceSelect"),
+    examples: document.getElementById("examples"),
+    speedBtns: Array.from(document.querySelectorAll(".speed-btn")),
+    noSupport: document.getElementById("noSupport"),
+  };
+
+  // If the browser has no speech engine, show a friendly message and stop.
+  if (!synth || typeof SpeechSynthesisUtterance === "undefined") {
+    els.noSupport.hidden = false;
+    els.speakBtn.disabled = true;
+    return;
+  }
+
+  // --- App state ---
+  let voices = [];
+  let selectedRate = 0.9; // "Normal" by default (gentle pace for young readers)
+  let wordSpans = []; // <span> for each word currently on the reading stage
+  let resumeTimer = null; // guards against Chrome's ~15s auto-pause bug
+
+  /* -------------------------------------------------------------------------
+     VOICE SELECTION
+     scoreVoice() ranks each available voice so we can auto-pick the most
+     natural-sounding one. This is the single most impactful knob for the
+     "as natural as possible" goal — higher score = friendlier voice.
+     ---------------------------------------------------------------------- */
+  function scoreVoice(v) {
+    const name = (v.name + " " + (v.voiceURI || "")).toLowerCase();
+    let score = 0;
+
+    // Prefer voices that match the page language (English here).
+    if (v.lang && v.lang.toLowerCase().startsWith("en")) score += 40;
+    // US/UK English tend to be the highest quality on most devices.
+    if (/en[-_](us|gb)/i.test(v.lang || "")) score += 6;
+
+    // Reward known "natural / neural" voice families.
+    if (/natural|neural/.test(name)) score += 30;
+    if (/google/.test(name)) score += 22;
+    if (/siri|premium|enhanced/.test(name)) score += 20;
+    // Nice-sounding named voices across platforms.
+    if (/samantha|aria|jenny|libby|sonia|guy|ava|allison|nicky/.test(name)) score += 10;
+
+    if (v.default) score += 4;
+
+    // Penalize the tinny, robotic fallback voices.
+    if (/compact|espeak|robo|synth|pico/.test(name)) score -= 25;
+
+    return score;
+  }
+
+  function loadVoices() {
+    voices = synth.getVoices().slice().sort((a, b) => scoreVoice(b) - scoreVoice(a));
+    if (!voices.length) return;
+
+    els.voiceSelect.innerHTML = "";
+    voices.forEach((v, i) => {
+      const opt = document.createElement("option");
+      opt.value = String(i);
+      // Show a friendly, cleaned-up label.
+      const flag = v.lang ? ` — ${v.lang}` : "";
+      opt.textContent = `${v.name}${flag}`;
+      els.voiceSelect.appendChild(opt);
+    });
+
+    // The best-scoring voice is first, so select it by default.
+    els.voiceSelect.value = "0";
+  }
+
+  // Voices load asynchronously in most browsers — listen for them.
+  loadVoices();
+  if (synth.onvoiceschanged !== undefined) {
+    synth.onvoiceschanged = loadVoices;
+  }
+
+  function currentVoice() {
+    const i = parseInt(els.voiceSelect.value, 10);
+    return voices[i] || voices[0] || null;
+  }
+
+  /* -------------------------------------------------------------------------
+     BREAKING TEXT INTO PIECES
+     - splitIntoChunks: sentence-sized pieces (dodges Chrome's 15s cutoff and
+       gives natural pauses). Each piece remembers where it starts in the
+       original text so we can highlight the right word later.
+     ---------------------------------------------------------------------- */
+  function splitIntoChunks(text) {
+    const chunks = [];
+    // Split after sentence-ending punctuation, keeping the punctuation.
+    const regex = /[^.!?]+[.!?]*\s*/g;
+    let match;
+    while ((match = regex.exec(text)) !== null) {
+      const piece = match[0];
+      if (piece.trim().length) chunks.push({ text: piece, start: match.index });
+    }
+    // Fallback: no sentence punctuation at all (e.g. a single word).
+    if (!chunks.length && text.trim().length) chunks.push({ text, start: 0 });
+    return chunks;
+  }
+
+  /* -------------------------------------------------------------------------
+     WORD HIGHLIGHTING
+     Render each word as its own <span>, tracking its character range in the
+     original text. As the voice reads, "boundary" events tell us the current
+     character position, and we light up the matching word.
+     Note: some ultra-natural network voices don't fire boundary events — the
+     text still reads perfectly, it just won't highlight. That's an accepted
+     trade-off in favour of the nicer voice.
+     ---------------------------------------------------------------------- */
+  function renderWords(text) {
+    els.reading.innerHTML = "";
+    wordSpans = [];
+
+    const wordRegex = /\S+/g;
+    let match;
+    let lastEnd = 0;
+    while ((match = wordRegex.exec(text)) !== null) {
+      // Preserve the spaces between words.
+      if (match.index > lastEnd) {
+        els.reading.appendChild(document.createTextNode(text.slice(lastEnd, match.index)));
+      }
+      const span = document.createElement("span");
+      span.className = "word";
+      span.textContent = match[0];
+      span.dataset.start = String(match.index);
+      span.dataset.end = String(match.index + match[0].length);
+      els.reading.appendChild(span);
+      wordSpans.push(span);
+      lastEnd = match.index + match[0].length;
+    }
+    els.stage.hidden = false;
+  }
+
+  function highlightAt(globalIndex) {
+    let target = null;
+    for (const span of wordSpans) {
+      const start = parseInt(span.dataset.start, 10);
+      const end = parseInt(span.dataset.end, 10);
+      if (globalIndex >= start && globalIndex < end) { target = span; break; }
+    }
+    if (!target) return;
+    wordSpans.forEach((s) => s.classList.remove("active"));
+    target.classList.add("active");
+  }
+
+  function clearHighlight() {
+    wordSpans.forEach((s) => s.classList.remove("active"));
+  }
+
+  /* -------------------------------------------------------------------------
+     SPEAKING
+     ---------------------------------------------------------------------- */
+  function setSpeakingUI(isSpeaking) {
+    els.stopBtn.disabled = !isSpeaking;
+    els.speakBtn.classList.toggle("is-speaking", isSpeaking);
+    els.speakBtn.innerHTML = isSpeaking
+      ? '<span class="btn-emoji">🔊</span> Reading…'
+      : '<span class="btn-emoji">▶️</span> Read it!';
+  }
+
+  function keepAlive() {
+    // Chrome pauses long speech after ~15s; nudging resume() keeps it going.
+    clearInterval(resumeTimer);
+    resumeTimer = setInterval(() => {
+      if (synth.speaking) synth.resume();
+      else clearInterval(resumeTimer);
+    }, 10000);
+  }
+
+  function speak() {
+    const text = els.text.value.trim();
+    if (!text) {
+      els.text.focus();
+      return;
+    }
+
+    synth.cancel(); // stop anything already playing
+    renderWords(text);
+
+    const voice = currentVoice();
+    const chunks = splitIntoChunks(text);
+
+    chunks.forEach((chunk, idx) => {
+      const u = new SpeechSynthesisUtterance(chunk.text);
+      if (voice) u.voice = voice;
+      u.rate = selectedRate;
+      u.pitch = 1.05; // a touch bright and friendly
+      u.volume = 1;
+
+      // Highlight the word being spoken (charIndex is relative to this chunk).
+      u.onboundary = (e) => {
+        if (e.name === "word" || e.name === undefined) {
+          highlightAt(chunk.start + (e.charIndex || 0));
+        }
+      };
+
+      if (idx === 0) u.onstart = () => { setSpeakingUI(true); keepAlive(); };
+
+      // When the final chunk ends, reset everything.
+      if (idx === chunks.length - 1) {
+        u.onend = () => { setSpeakingUI(false); clearHighlight(); clearInterval(resumeTimer); };
+      }
+
+      u.onerror = () => { setSpeakingUI(false); clearInterval(resumeTimer); };
+
+      synth.speak(u);
+    });
+  }
+
+  function stop() {
+    synth.cancel();
+    clearInterval(resumeTimer);
+    setSpeakingUI(false);
+    clearHighlight();
+  }
+
+  /* -------------------------------------------------------------------------
+     WIRING UP THE BUTTONS
+     ---------------------------------------------------------------------- */
+  els.speakBtn.addEventListener("click", speak);
+  els.stopBtn.addEventListener("click", stop);
+
+  // Enter reads it; Shift+Enter makes a new line.
+  els.text.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      speak();
+    }
+  });
+
+  // Tap an example to drop it into the box and read it right away.
+  els.examples.addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    els.text.value = chip.textContent;
+    speak();
+  });
+
+  // Speed buttons.
+  els.speedBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedRate = parseFloat(btn.dataset.rate);
+      els.speedBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
+    });
+  });
+
+  // Safety net: stop speaking if the page is closed/refreshed.
+  window.addEventListener("beforeunload", () => synth.cancel());
+})();

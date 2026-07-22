@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Read It Out Loud! 🗣️ — A Talking App for Kids</title>
+  <meta name="description" content="A free, kid-friendly app. Type any word or sentence and it reads it out loud in a friendly, natural voice. Works right in your browser — no sign-up, no cost." />
+  <meta name="theme-color" content="#7c4dff" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🗣️%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="stars" aria-hidden="true"></div>
+
+  <main class="app">
+    <header class="hero">
+      <h1 class="title"><span class="wave">🗣️</span> Read It Out Loud!</h1>
+      <p class="subtitle">Type any word or sentence. I'll read it to you! 🎉</p>
+    </header>
+
+    <!-- Shown only if the browser can't talk -->
+    <div id="noSupport" class="no-support" hidden>
+      😅 Oops! This browser can't talk out loud.
+      Try opening this page in <strong>Chrome</strong>, <strong>Edge</strong>, or <strong>Safari</strong>.
+    </div>
+
+    <section class="card typing-card">
+      <label for="text" class="sr-only">Type something to read out loud</label>
+      <textarea
+        id="text"
+        class="text-input"
+        placeholder="Type here… like: The happy dog ran fast!"
+        autocomplete="off"
+        autocapitalize="sentences"
+        spellcheck="true"
+        rows="3"
+        maxlength="1000"></textarea>
+
+      <p class="examples-label">✨ Or tap one to try:</p>
+      <div id="examples" class="examples" role="group" aria-label="Example phrases">
+        <button type="button" class="chip">The cat sat on the mat.</button>
+        <button type="button" class="chip">I love ice cream! 🍦</button>
+        <button type="button" class="chip">Twinkle twinkle little star.</button>
+        <button type="button" class="chip">Dinosaurs are awesome! 🦕</button>
+        <button type="button" class="chip">Can I have a cookie please?</button>
+        <button type="button" class="chip">A, B, C, D, E, F, G.</button>
+      </div>
+    </section>
+
+    <div class="controls">
+      <button id="speakBtn" type="button" class="btn btn-speak">
+        <span class="btn-emoji">▶️</span> Read it!
+      </button>
+      <button id="stopBtn" type="button" class="btn btn-stop" disabled>
+        <span class="btn-emoji">⏹️</span> Stop
+      </button>
+    </div>
+
+    <!-- The words appear here, and light up as they are read -->
+    <section id="stage" class="card stage" hidden aria-live="polite">
+      <div id="reading" class="reading"></div>
+    </section>
+
+    <section class="card settings">
+      <h2 class="settings-title">⚙️ Make it just right</h2>
+
+      <div class="setting">
+        <span class="setting-label">Speed</span>
+        <div class="speed-group" role="group" aria-label="Reading speed">
+          <button type="button" class="speed-btn" data-rate="0.6">🐢 Slow</button>
+          <button type="button" class="speed-btn is-active" data-rate="0.9">🚶 Normal</button>
+          <button type="button" class="speed-btn" data-rate="1.15">🐰 Fast</button>
+        </div>
+      </div>
+
+      <div class="setting">
+        <label class="setting-label" for="voiceSelect">Voice</label>
+        <select id="voiceSelect" class="voice-select" aria-label="Choose a voice"></select>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>Made with ❤️ for little readers. Free &amp; open source.</p>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

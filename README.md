@@ -1,0 +1,99 @@
+# 🗣️ Read It Out Loud!
+
+A free, kid-friendly web app. A child types **any word or sentence** and the app reads it out loud in a friendly, natural voice — with each word lighting up as it's spoken.
+
+No sign-up. No cost. No servers. It runs entirely in the browser using the built-in **Web Speech API**, so there's nothing to install and no API keys to manage.
+
+> **[▶️ Live demo](#-put-it-online-free-github-pages)** — see below to publish your own copy for free in ~2 minutes.
+
+---
+
+## ✨ Features
+
+- **Type anything** — a single word or a whole sentence.
+- **Reads out loud** using the device's built-in text-to-speech voices.
+- **Words light up** one at a time as they're read — great for early readers learning to follow along.
+- **Auto-picks the most natural voice** available, and lets you choose a different one.
+- **Speed buttons:** 🐢 Slow · 🚶 Normal · 🐰 Fast.
+- **Tap-to-try example phrases** for kids who can't type much yet.
+- **Big, bright, bouncy buttons** with large touch targets — friendly on tablets and phones.
+- **Works offline** once loaded, and needs no account.
+
+## 🎈 How to use
+
+1. Open the app.
+2. Type a word or sentence in the big box (or tap an example).
+3. Press the green **Read it!** button (or just hit **Enter**).
+4. Watch the words light up as they're read. Press **Stop** any time.
+
+## 🔊 Getting the most natural voice
+
+Voice quality comes from **your device**, not this app, so the best voices differ by browser and system:
+
+- **Google Chrome / Microsoft Edge (desktop):** include high-quality "Google" and "Natural/Neural" voices — usually the best sounding.
+- **Safari on Mac / iPhone / iPad:** Siri-based voices sound very natural.
+- **Android:** Google's voices are built in and sound great.
+
+The app automatically selects the best voice it can find. You can pick a different one from the **Voice** menu. On some devices you can download extra "enhanced/natural" voices in your system settings (e.g. *Settings → Accessibility → Spoken Content → Voices*), and they'll show up in the menu.
+
+> Note: a few ultra-natural online voices don't report word timings, so the word-highlighting may not light up with them — the reading itself still works perfectly.
+
+## 🖥️ Run it locally
+
+It's just static files, so you can simply **double-click `index.html`** to open it in your browser.
+
+For a proper local server (recommended, avoids any browser quirks):
+
+```bash
+# Python 3
+python -m http.server 8000
+# then open http://127.0.0.1:8000
+```
+
+## 🚀 Put it online free (GitHub Pages)
+
+1. Create a new repository on GitHub and push these files to it (see below).
+2. On GitHub, go to **Settings → Pages**.
+3. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
+4. Choose branch **`main`** and folder **`/ (root)`**, then **Save**.
+5. Wait ~1 minute. Your app is live at:
+   `https://<your-username>.github.io/<your-repo-name>/`
+
+That's it — share the link with anyone.
+
+### Pushing to GitHub
+
+```bash
+git init
+git add .
+git commit -m "Read It Out Loud! — a kid-friendly text-to-speech app"
+git branch -M main
+git remote add origin https://github.com/<your-username>/<your-repo-name>.git
+git push -u origin main
+```
+
+## 🧩 Project structure
+
+```
+index.html    # the page and layout
+styles.css    # bright, kid-friendly styling
+script.js     # speech logic (Web Speech API), voice picking, word highlighting
+```
+
+## 🛠️ Customizing
+
+- **Change the example phrases:** edit the `.chip` buttons in `index.html`.
+- **Change colors:** edit the CSS variables at the top of `styles.css` (`--purple`, `--pink`, etc.).
+- **Tune voice selection:** edit `scoreVoice()` in `script.js` to prefer different voices.
+- **Change default speed:** edit `selectedRate` in `script.js` (and the `is-active` speed button in `index.html`).
+
+## ♿ Accessibility
+
+- Large fonts and touch targets.
+- High-contrast colors.
+- Keyboard friendly (Enter to read).
+- Respects `prefers-reduced-motion`.
+
+## 📄 License
+
+[MIT](LICENSE) — free to use, change, and share.
