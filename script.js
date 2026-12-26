@@ -49,6 +49,8 @@
   let finishingDictation = false;
   let heartPlayback = null;
   let audioContext;
+  let heartModule;
+  let heartWarmup;
 
   /* -------------------------------------------------------------------------
      VOICE SELECTION
@@ -87,10 +89,11 @@
   }
 
   function loadVoices() {
-    const selection = els.voiceSelect.value;
+    const selection = els.voiceSelect.value || (canUseHeart ? heartVoice : "0");
     const previousVoice = voices[Number(selection)];
     voices = synth.getVoices().slice().sort((a, b) => scoreVoice(b) - scoreVoice(a));
     els.voiceSelect.replaceChildren();
+    if (canUseHeart) els.voiceSelect.add(new Option("Heart (natural)", heartVoice));
     if (!voices.length) els.voiceSelect.add(new Option("Browser default", "0"));
     voices.forEach((v, i) => {
       const opt = document.createElement("option");
@@ -101,9 +104,9 @@
       els.voiceSelect.appendChild(opt);
     });
 
-    if (canUseHeart) els.voiceSelect.add(new Option("Heart (natural)", heartVoice));
     const previousIndex = voices.findIndex(voice => previousVoice && voice.voiceURI === previousVoice.voiceURI);
     els.voiceSelect.value = selection === heartVoice ? heartVoice : String(Math.max(0, previousIndex));
+    els.voiceHelp.hidden = els.voiceSelect.value !== heartVoice;
   }
 
   // Voices sometimes aren't ready on the very first click — reload if empty.
@@ -323,7 +326,7 @@
       // Resume during the tap, before waiting on the model.
       audioContext ??= new AudioContext();
       const [voice] = await Promise.all([
-        import("./natural-voice.mjs?v=1"),
+        loadHeartModule(),
         audioContext.resume(),
       ]);
       if (controller.signal.aborted) return;
@@ -344,6 +347,30 @@
         finishSpeaking();
       }
     }
+  }
+
+  function loadHeartModule() {
+    heartModule ??= import("./natural-voice.mjs?v=2").catch(error => {
+      heartModule = undefined;
+      throw error;
+    });
+    return heartModule;
+  }
+
+  function warmHeart() {
+    if (heartWarmup || els.voiceSelect.value !== heartVoice || navigator.connection?.saveData ||
+        !/[\p{L}\p{N}]/u.test(els.text.value)) return;
+    heartWarmup = loadHeartModule().then(voice => {
+      if (els.voiceSelect.value !== heartVoice) {
+        heartWarmup = undefined;
+        return;
+      }
+      audioContext ??= new AudioContext();
+      return voice.prepareHeart(audioContext);
+    }).catch(() => {
+      // If the warm-up fails, an explicit playback gets a fresh attempt.
+      heartWarmup = undefined;
+    });
   }
 
   function cancelHeart() {
@@ -427,6 +454,7 @@
         const transcript = Array.from(event.results, (result) => result[0].transcript)
           .join("").trim();
         els.text.value = transcript ? transcript.slice(0, els.text.maxLength) : previousText;
+        if (transcript) warmHeart();
       };
       session.onerror = (event) => {
         if (recognition === session) resetDictation(dictationError(event.error));
@@ -476,6 +504,7 @@
       speak();
     }
   });
+  els.text.addEventListener("input", warmHeart);
 
   // Tap an example to drop it into the box and read it right away.
   els.examples.addEventListener("click", (e) => {

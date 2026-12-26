@@ -39,12 +39,15 @@ always type your words instead.
 
 ## 🔊 Getting the most natural voice
 
-Choose **Heart (natural)** in the Voice menu and press **Read it!** for open-source
-Kokoro speech. Heart reads English and uses the model's word timings to highlight
-text. The first use downloads a voice model of about 90 MB, plus the playback
-engine. Synthesis runs in your browser, and typed text stays on your device
-when using Heart. On slower devices it can take a few seconds to start
-speaking. The browser voices are also available from the Voice menu.
+**Heart (natural)** is selected by default on supported browsers. It reads
+English with Kokoro speech and highlights each word using the model's timings.
+The first use downloads a voice model of about 90 MB, plus the playback engine.
+The app can start loading Heart while you type or dictate. Synthesis runs in
+your browser, and typed text stays on your device when using Heart. The Voice
+menu also offers your browser voices.
+
+Heart uses the surrounding words to help pronounce common spellings like
+“read,” “wind,” and “live.” The text box and highlights keep the original spelling.
 
 Heart uses the MIT-licensed [HeadTTS 2.0.0](https://github.com/wasya-co/head_tts),
 the [Apache-2.0 Kokoro model](https://huggingface.co/met4citizen/Kokoro-82M-v1.0-ONNX-HeadTTS)

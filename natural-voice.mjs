@@ -1,10 +1,11 @@
 import { HeadTTS } from "./vendor/headtts/headtts.mjs";
+import { pronunciationInput } from "./pronunciation.mjs";
 
 const dictionaryURL = "https://cdn.jsdelivr.net/npm/@met4citizen/headtts@2.0.0/dictionaries/";
 const transformersModule = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js";
 let readyEngine;
 
-function loadEngine(audioCtx) {
+export function prepareHeart(audioCtx) {
   readyEngine ??= (async () => {
     // The smaller GPU model requires half-precision support.
     const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
@@ -40,7 +41,7 @@ async function renderPart(engine, part, speed) {
     // The browser worker uses the client's configured speed for each request.
     await engine.setup({ speed });
     const messages = await Promise.race([
-      engine.synthesize({ input: part.text }),
+      engine.synthesize({ input: pronunciationInput(part.text) }),
       new Promise((_, reject) => {
         timeout = setTimeout(() => reject(new Error("Voice took too long to read")), 35000);
       }),
@@ -59,7 +60,7 @@ function wordCues(part, { words, wtimes, wdurations }) {
   let from = 0;
   return words.flatMap((word, index) => {
     const value = word.trim();
-    const start = value ? part.text.indexOf(value, from) : -1;
+    const start = /[\p{L}\p{N}]/u.test(value) ? part.text.indexOf(value, from) : -1;
     if (start < 0) return [];
     from = start + value.length;
     return { index: part.start + start, start: wtimes[index], end: wtimes[index] + wdurations[index] };
@@ -106,7 +107,7 @@ function playPart(audioCtx, part, buffer, signal, onWord) {
 export async function readWithHeart(text, speed, audioCtx, signal, onWord) {
   const parts = passageParts(text);
   if (!parts.length) throw new Error("No words to read");
-  const engine = await loadEngine(audioCtx);
+  const engine = await prepareHeart(audioCtx);
   if (signal.aborted) return;
   let pending = renderPart(engine, parts[0], speed);
   for (const [index, part] of parts.entries()) {
