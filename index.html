@@ -4,13 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Read It Out Loud! 🗣️ — A Talking App for Kids</title>
-  <meta name="description" content="A free, kid-friendly app. Type any word or sentence and it reads it out loud in a friendly, natural voice. Works right in your browser — no sign-up, no cost." />
+  <meta name="description" content="Say or type a word or sentence, see it spelled, and hear it read out loud. A free, kid-friendly app with no sign-up." />
   <meta name="theme-color" content="#7c4dff" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🗣️%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <div class="stars" aria-hidden="true"></div>
@@ -35,7 +35,7 @@
   <main class="app">
     <header class="hero">
       <h1 class="title"><span class="wave">🗣️</span> Read It Out Loud!</h1>
-      <p class="subtitle">Type any word or sentence. I'll read it to you! 🎉</p>
+      <p class="subtitle">Give me a word or sentence. I'll read it to you! 🎉</p>
     </header>
 
     <!-- Shown only if the browser can't talk -->
@@ -45,7 +45,7 @@
     </div>
 
     <section class="card typing-card">
-      <label for="text" class="sr-only">Type something to read out loud</label>
+      <label for="text" class="sr-only">Text to read out loud</label>
       <textarea
         id="text"
         class="text-input"
@@ -55,6 +55,13 @@
         spellcheck="true"
         rows="3"
         maxlength="1000"></textarea>
+
+      <div class="dictation">
+        <button id="dictateBtn" type="button" class="btn btn-dictate" aria-pressed="false" hidden>
+          <span class="btn-emoji" aria-hidden="true">🎙️</span> Say it
+        </button>
+        <p id="dictationStatus" class="dictation-status" role="status"></p>
+      </div>
 
       <p class="examples-label">✨ Or tap one to try:</p>
       <div id="examples" class="examples" role="group" aria-label="Example phrases">
@@ -111,6 +118,6 @@
     </footer>
   </main>
 
-  <script src="script.js"></script>
+  <script src="script.js?v=2"></script>
 </body>
 </html>

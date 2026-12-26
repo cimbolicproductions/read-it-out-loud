@@ -207,6 +207,32 @@ body {
 .btn-speak.is-speaking { background: var(--purple); animation: pulse 1s ease-in-out infinite; }
 .btn-stop { background: var(--red); }
 
+.dictation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.btn-dictate {
+  background: #f1ecff;
+  color: var(--purple-dark);
+  box-shadow: 0 6px 0 #e2d8ff;
+  padding: 12px 24px;
+}
+.btn-dictate[aria-pressed="true"] {
+  background: var(--purple-dark);
+  color: #fff;
+}
+.dictation-status {
+  flex: 1 1 190px;
+  margin: 0;
+  color: #4a4770;
+  font-weight: 500;
+}
+.dictation-status:empty { flex: 0; }
+
 .btn:disabled { filter: grayscale(0.6) opacity(0.55); cursor: not-allowed; box-shadow: 0 8px 0 rgba(0,0,0,0.12); }
 .btn:disabled:active { transform: none; }
 
@@ -325,6 +351,6 @@ body {
 
 /* Respect users who prefer less motion */
 @media (prefers-reduced-motion: reduce) {
-  .wave, .btn-speak.is-speaking, .reading .word,
+  .wave, .btn-speak.is-speaking, .btn-dictate, .reading .word,
   .stars, .floaty { animation: none !important; transition: none !important; }
 }

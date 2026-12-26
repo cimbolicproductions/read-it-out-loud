@@ -17,7 +17,7 @@ No sign-up. No cost. No servers. It runs entirely in the browser using the built
 - **Speed buttons:** 🐢 Slow · 🚶 Normal · 🐰 Fast.
 - **Tap-to-try example phrases** for kids who can't type much yet.
 - **Big, bright, bouncy buttons** with large touch targets — friendly on tablets and phones.
-- **Works offline** once loaded, and needs no account.
+- **Needs no account.** Offline playback can use a voice installed on your device.
 
 ## 🎈 How to use
 
@@ -25,6 +25,17 @@ No sign-up. No cost. No servers. It runs entirely in the browser using the built
 2. Type a word or sentence in the big box (or tap an example).
 3. Press the green **Read it!** button (or just hit **Enter**).
 4. Watch the words light up as they're read. Press **Stop** any time.
+
+### 🎙️ Say it
+
+Tap **Say it**, allow microphone access, and say a word or sentence. The words
+appear in the box as you speak. You can fix any word before pressing **Read it!**
+to hear what's in the box. Tap **Say it** again or press **Stop** to finish listening.
+
+Dictation works best in Chrome. It uses the browser's built-in speech recognition,
+which may send audio to the browser's speech service and require an internet
+connection. The app itself does not store or send microphone audio. You can
+always type your words instead.
 
 ## 🔊 Getting the most natural voice
 
@@ -77,7 +88,7 @@ git push -u origin main
 ```
 index.html    # the page and layout
 styles.css    # bright, kid-friendly styling
-script.js     # speech logic (Web Speech API), voice picking, word highlighting
+script.js     # dictation, playback, voice picking, word highlighting
 ```
 
 ## 🛠️ Customizing

@@ -1,6 +1,6 @@
 /* ===========================================================================
    Read It Out Loud! — speech logic
-   Uses the browser's built-in Web Speech API (speechSynthesis). No server,
+   Uses the browser's built-in Web Speech API. No app server,
    no API keys, no cost. Voice quality comes from the device's own voices.
    ========================================================================= */
 
@@ -8,10 +8,13 @@
   "use strict";
 
   const synth = window.speechSynthesis;
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   // --- Grab the page elements we need ---
   const els = {
     text: document.getElementById("text"),
+    dictateBtn: document.getElementById("dictateBtn"),
+    dictationStatus: document.getElementById("dictationStatus"),
     speakBtn: document.getElementById("speakBtn"),
     stopBtn: document.getElementById("stopBtn"),
     stage: document.getElementById("stage"),
@@ -35,6 +38,10 @@
   let selectedRate = 0.9; // "Normal" by default (gentle pace for young readers)
   let wordSpans = []; // <span> for each word currently on the reading stage
   let resumeTimer = null; // guards against Chrome's ~15s auto-pause bug
+  let playbackRun = 0;
+  let isSpeaking = false;
+  let recognition = null;
+  let finishingDictation = false;
 
   /* -------------------------------------------------------------------------
      VOICE SELECTION
@@ -178,12 +185,16 @@
   /* -------------------------------------------------------------------------
      SPEAKING
      ---------------------------------------------------------------------- */
-  function setSpeakingUI(isSpeaking) {
-    els.stopBtn.disabled = !isSpeaking;
+  function updateSpeakingUI() {
+    updateStopButton();
     els.speakBtn.classList.toggle("is-speaking", isSpeaking);
     els.speakBtn.innerHTML = isSpeaking
       ? '<span class="btn-emoji">🔊</span> Reading…'
       : '<span class="btn-emoji">▶️</span> Read it!';
+  }
+
+  function updateStopButton() {
+    els.stopBtn.disabled = !isSpeaking && (!recognition || finishingDictation);
   }
 
   function keepAlive() {
@@ -203,7 +214,7 @@
   // inside the click handler — Safari and iOS only allow speech that starts
   // directly from a user gesture, so we never bury the first speak() in a
   // setTimeout on a fresh play.
-  function speakNow(text) {
+  function speakNow(text, run) {
     const voice = currentVoice();
     const chunks = splitIntoChunks(text);
     let started = false;
@@ -218,24 +229,30 @@
 
       // Highlight the word being spoken (charIndex is relative to this chunk).
       u.onboundary = (e) => {
-        if (e.name === "word" || e.name === undefined) {
+        if (run === playbackRun && (e.name === "word" || e.name === undefined)) {
           highlightAt(chunk.start + (e.charIndex || 0));
         }
       };
 
       if (idx === 0) {
-        u.onstart = () => { started = true; setSpeakingUI(true); keepAlive(); };
+        u.onstart = () => {
+          if (run !== playbackRun) return;
+          started = true;
+          keepAlive();
+        };
       }
 
       // When the final chunk ends, reset everything.
       if (idx === chunks.length - 1) {
-        u.onend = () => { setSpeakingUI(false); clearHighlight(); clearInterval(resumeTimer); };
+        u.onend = () => {
+          if (run === playbackRun) finishSpeaking();
+        };
       }
 
       u.onerror = (e) => {
-        const err = (e && e.error) || "unknown";
-        setSpeakingUI(false);
-        clearInterval(resumeTimer);
+        if (run !== playbackRun) return;
+        const err = e.error;
+        finishSpeaking();
         if (err !== "canceled" && err !== "interrupted") showAudioHint(true);
       };
 
@@ -245,47 +262,155 @@
 
     // If nothing actually starts, gently remind about volume / silent switch.
     setTimeout(() => {
-      if (!started && !synth.speaking && !synth.pending) showAudioHint(true);
+      if (run === playbackRun && !started && !synth.speaking && !synth.pending) {
+        finishSpeaking();
+        showAudioHint(true);
+      }
     }, 1500);
   }
 
   function speak() {
+    cancelDictation();
     const text = els.text.value.trim();
     if (!text) {
       els.text.focus();
       return;
     }
 
+    const wasSpeaking = isSpeaking || synth.speaking || synth.pending;
+    const run = ++playbackRun;
+    isSpeaking = true;
+    updateSpeakingUI();
     showAudioHint(false);
     ensureVoices();
     renderWords(text);
 
-    if (synth.speaking || synth.pending) {
+    if (wasSpeaking) {
       // We're interrupting ongoing speech. Cancelling then speaking in the same
       // tick can be swallowed by Chrome, so defer just this case.
       synth.cancel();
-      setTimeout(() => speakNow(text), 130);
+      setTimeout(() => {
+        if (run === playbackRun) speakNow(text, run);
+      }, 130);
     } else {
       // Fresh play: stay INSIDE the user gesture so iOS/Safari will allow it.
       synth.cancel();  // harmless no-op here
       synth.resume();  // unpause if a previous run left it paused (silent)
-      speakNow(text);
+      speakNow(text, run);
     }
   }
 
-  function stop() {
-    synth.cancel();
+  function finishSpeaking() {
+    isSpeaking = false;
     clearInterval(resumeTimer);
-    setSpeakingUI(false);
+    updateSpeakingUI();
     clearHighlight();
+  }
+
+  function stopSpeaking() {
+    playbackRun++;
+    synth.cancel();
+    finishSpeaking();
     showAudioHint(false);
+  }
+
+  /* -------------------------------------------------------------------------
+     DICTATION
+     ---------------------------------------------------------------------- */
+  function resetDictation(message = "") {
+    recognition = null;
+    finishingDictation = false;
+    els.dictateBtn.setAttribute("aria-pressed", "false");
+    els.dictationStatus.textContent = message;
+    updateStopButton();
+  }
+
+  function cancelDictation() {
+    if (!recognition) return;
+    const session = recognition;
+    resetDictation();
+    session.abort();
+  }
+
+  function finishDictation() {
+    if (!recognition || finishingDictation) return;
+    finishingDictation = true;
+    els.dictationStatus.textContent = "Finishing up…";
+    updateStopButton();
+    recognition.stop();
+  }
+
+  function dictationError(error) {
+    switch (error) {
+      case "not-allowed":
+      case "service-not-allowed":
+        return "Allow microphone access to talk, or type your words.";
+      case "audio-capture":
+        return "I couldn't find a microphone. You can type your words.";
+      case "no-speech":
+        return "I didn't hear any words. Try again or type them.";
+      default:
+        return "I couldn't hear you just now. Try again or type your words.";
+    }
+  }
+
+  function startDictation() {
+    stopSpeaking();
+    const previousText = els.text.value;
+    try {
+      const session = new SpeechRecognition();
+      session.lang = "en-US";
+      session.interimResults = true;
+
+      session.onstart = () => {
+        if (recognition === session && !finishingDictation) {
+          els.dictationStatus.textContent = "Listening… say a word or sentence";
+        }
+      };
+      session.onresult = (event) => {
+        if (recognition !== session) return;
+        // Results include the whole session. Each update replaces the guess
+        // on screen while keeping any words the browser has already finalized.
+        const transcript = Array.from(event.results, (result) => result[0].transcript)
+          .join("").trim();
+        els.text.value = transcript ? transcript.slice(0, els.text.maxLength) : previousText;
+      };
+      session.onerror = (event) => {
+        if (recognition === session) resetDictation(dictationError(event.error));
+      };
+      session.onend = () => {
+        if (recognition === session) resetDictation();
+      };
+
+      recognition = session;
+      els.dictateBtn.setAttribute("aria-pressed", "true");
+      els.dictationStatus.textContent = "Starting microphone…";
+      updateStopButton();
+      session.start();
+    } catch (error) {
+      resetDictation(dictationError(error.name === "NotAllowedError" ? "not-allowed" : ""));
+    }
   }
 
   /* -------------------------------------------------------------------------
      WIRING UP THE BUTTONS
      ---------------------------------------------------------------------- */
   els.speakBtn.addEventListener("click", speak);
-  els.stopBtn.addEventListener("click", stop);
+  els.stopBtn.addEventListener("click", () => {
+    if (recognition) finishDictation();
+    else stopSpeaking();
+  });
+
+  if (SpeechRecognition) {
+    els.dictateBtn.hidden = false;
+    els.dictateBtn.addEventListener("click", () => {
+      if (recognition) finishDictation();
+      else startDictation();
+    });
+    els.text.addEventListener("input", cancelDictation);
+  } else {
+    els.dictationStatus.textContent = "Talking works best in Chrome. You can type your words here.";
+  }
 
   // Enter reads it; Shift+Enter makes a new line.
   els.text.addEventListener("keydown", (e) => {
@@ -312,5 +437,8 @@
   });
 
   // Safety net: stop speaking if the page is closed/refreshed.
-  window.addEventListener("beforeunload", () => synth.cancel());
+  window.addEventListener("pagehide", () => {
+    cancelDictation();
+    stopSpeaking();
+  });
 })();
