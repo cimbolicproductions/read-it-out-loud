@@ -12,18 +12,19 @@ No sign-up. No cost. No servers. It runs entirely in the browser using the built
 
 - **Type anything** — a single word or a whole sentence.
 - **Reads out loud** using the device's built-in text-to-speech voices.
-- **Words light up** one at a time as they're read — great for early readers learning to follow along.
+- **Words light up** right where you typed them, one at a time as they're read. Great for early readers learning to follow along.
+- **A space dinosaur does the reading.** Its mouth moves with each word.
 - **Auto-picks the most natural voice** available, and lets you choose a different one.
-- **Speed buttons:** 🐢 Slow · 🚶 Normal · 🐰 Fast.
+- **Speed buttons:** Slow, Normal and Fast, with 1, 2 or 3 footprints for children who can't read yet.
 - **Tap-to-try example phrases** for kids who can't type much yet.
-- **Big, bright, bouncy buttons** with large touch targets — friendly on tablets and phones.
+- **Big buttons** that stay on screen on tablets and phones, even with long text.
 - **Needs no account.** Offline playback can use a voice installed on your device.
 
 ## 🎈 How to use
 
 1. Open the app.
-2. Type a word or sentence in the big box (or tap an example).
-3. Press the green **Read it!** button (or just hit **Enter**).
+2. Type a word or sentence in the dinosaur's speech bubble (or tap an example).
+3. Press the yellow **Read it!** button (or just hit **Enter**).
 4. Watch the words light up as they're read. Press **Stop** any time.
 
 ### 🎙️ Say it
@@ -103,7 +104,8 @@ git push -u origin main
 
 ```
 index.html    # the page and layout
-styles.css    # bright, kid-friendly styling
+styles.css    # layout and colors
+DESIGN.md     # what the page should look like, and why
 script.js     # dictation, playback, voice picking, word highlighting
 natural-voice.mjs # on-device Heart synthesis and timing
 ```
@@ -111,9 +113,9 @@ natural-voice.mjs # on-device Heart synthesis and timing
 ## 🛠️ Customizing
 
 - **Change the example phrases:** edit the `.chip` buttons in `index.html`.
-- **Change colors:** edit the CSS variables at the top of `styles.css` (`--purple`, `--pink`, etc.).
+- **Change colors:** edit the CSS variables at the top of `styles.css` (`--sky`, `--voice`, etc.). Read `DESIGN.md` first.
 - **Tune voice selection:** edit `scoreVoice()` in `script.js` to prefer different voices.
-- **Change default speed:** edit `selectedRate` in `script.js` (and the `is-active` speed button in `index.html`).
+- **Change default speed:** edit `selectedRate` in `script.js` (and which speed button has `aria-pressed="true"` in `index.html`).
 
 ## ♿ Accessibility
 

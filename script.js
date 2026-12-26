@@ -19,9 +19,12 @@
     dictateBtn: document.getElementById("dictateBtn"),
     dictationStatus: document.getElementById("dictationStatus"),
     speakBtn: document.getElementById("speakBtn"),
+    speakLabel: document.getElementById("speakLabel"),
     stopBtn: document.getElementById("stopBtn"),
-    stage: document.getElementById("stage"),
+    bubble: document.getElementById("bubble"),
     reading: document.getElementById("reading"),
+    marks: document.getElementById("marks"),
+    jaw: document.getElementById("jaw"),
     voiceSelect: document.getElementById("voiceSelect"),
     voiceHelp: document.getElementById("voiceHelp"),
     voiceStatus: document.getElementById("voiceStatus"),
@@ -41,10 +44,13 @@
   // --- App state ---
   let voices = [];
   let selectedRate = 0.9; // "Normal" by default (gentle pace for young readers)
-  let wordSpans = []; // <span> for each word currently on the reading stage
+  let words = []; // each word in the box: its text, and where it starts and ends
+  let readingOffset = 0; // spaces before the first word, which the voice never sees
+  let followWords = true; // scroll along with a long passage
   let resumeTimer = null; // guards against Chrome's ~15s auto-pause bug
   let playbackRun = 0;
   let isSpeaking = false;
+  let isGettingReady = false; // Heart is loading or making the first words
   let recognition = null;
   let finishingDictation = false;
   let heartPlayback = null;
@@ -147,51 +153,71 @@
 
   /* -------------------------------------------------------------------------
      WORD HIGHLIGHTING
-     Render each word as its own <span>, tracking its character range in the
-     original text. As the voice reads, "boundary" events tell us the current
-     character position, and we light up the matching word.
-     Note: some ultra-natural network voices don't fire boundary events — the
-     text still reads perfectly, it just won't highlight. That's an accepted
-     trade-off in favour of the nicer voice.
+     The typed text never changes while it is read. An invisible copy of it
+     (#reading) lies exactly over the text box, so we can ask the browser where
+     a word sits and put a yellow mark behind it.
+     Note: some ultra-natural network voices don't fire boundary events. The
+     text still reads perfectly, it just won't highlight.
      ---------------------------------------------------------------------- */
-  function renderWords(text) {
-    els.reading.innerHTML = "";
-    wordSpans = [];
 
-    const wordRegex = /\S+/g;
-    let match;
-    let lastEnd = 0;
-    while ((match = wordRegex.exec(text)) !== null) {
-      // Preserve the spaces between words.
-      if (match.index > lastEnd) {
-        els.reading.appendChild(document.createTextNode(text.slice(lastEnd, match.index)));
-      }
-      const span = document.createElement("span");
-      span.className = "word";
-      span.textContent = match[0];
-      span.dataset.start = String(match.index);
-      span.dataset.end = String(match.index + match[0].length);
-      els.reading.appendChild(span);
-      wordSpans.push(span);
-      lastEnd = match.index + match[0].length;
-    }
-    els.stage.hidden = false;
+  // The copy also sizes the bubble, so it has to follow every change to the box.
+  function fitBubble() {
+    const text = els.text.value;
+    // The zero-width space gives a trailing new line its full height.
+    els.reading.textContent = (text || els.text.placeholder) + "\u200b";
+    els.bubble.dataset.size = text.length <= 48 ? "big" : text.length <= 160 ? "medium" : "small";
   }
 
-  function highlightAt(globalIndex) {
-    let target = null;
-    for (const span of wordSpans) {
-      const start = parseInt(span.dataset.start, 10);
-      const end = parseInt(span.dataset.end, 10);
-      if (globalIndex >= start && globalIndex < end) { target = span; break; }
-    }
+  function findWords() {
+    const text = els.text.value;
+    words = Array.from(text.matchAll(/\S+/g), ({ 0: word, index }) => ({ word, start: index, end: index + word.length }));
+    readingOffset = text.search(/\S/);
+  }
+
+  function highlightAt(index) {
+    const at = index + readingOffset;
+    const target = words.find(({ start, end }) => at >= start && at < end);
+    clearHighlight();
+    moveJaw(target ? target.word : "a");
     if (!target) return;
-    wordSpans.forEach((s) => s.classList.remove("active"));
-    target.classList.add("active");
+
+    const range = document.createRange();
+    range.setStart(els.reading.firstChild, target.start);
+    range.setEnd(els.reading.firstChild, target.end);
+    const bubble = els.bubble.getBoundingClientRect();
+    // A very long word can wrap, which gives it one box per line.
+    for (const box of range.getClientRects()) {
+      const mark = document.createElement("span");
+      mark.className = "mark";
+      mark.style.cssText = `left:${box.left - bubble.left}px;top:${box.top - bubble.top}px;width:${box.width}px;height:${box.height}px`;
+      els.marks.append(mark);
+    }
+    keepInView(range.getBoundingClientRect());
+  }
+
+  // Only moves the page when the word is off the screen or behind the buttons,
+  // and never after the reader has scrolled away on purpose.
+  function keepInView(word) {
+    const buttons = els.speakBtn.parentElement.getBoundingClientRect().top;
+    const bottom = Math.max(window.innerHeight / 2, Math.min(window.innerHeight, buttons));
+    if (!followWords || (word.top >= 0 && word.bottom <= bottom)) return;
+    window.scrollBy({ top: word.top - bottom / 3, behavior: reducedMotion.matches ? "auto" : "smooth" });
   }
 
   function clearHighlight() {
-    wordSpans.forEach((s) => s.classList.remove("active"));
+    els.marks.replaceChildren();
+  }
+
+  // The dinosaur opens its mouth about once per vowel sound in the word.
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function moveJaw(word) {
+    if (reducedMotion.matches) return;
+    const beats = Math.min(4, word.replace(/e\b/i, "").match(/[aeiouy]+/gi)?.length || 1);
+    els.jaw.getAnimations().forEach((animation) => animation.cancel());
+    els.jaw.animate(
+      [{ transform: "rotate(-4deg)" }, { transform: "rotate(-17deg)", offset: 0.4 }, { transform: "rotate(-4deg)" }],
+      { duration: 190 / selectedRate, iterations: beats, easing: "ease-in-out" },
+    );
   }
 
   /* -------------------------------------------------------------------------
@@ -200,9 +226,8 @@
   function updateSpeakingUI() {
     updateStopButton();
     els.speakBtn.classList.toggle("is-speaking", isSpeaking);
-    els.speakBtn.innerHTML = isSpeaking
-      ? '<span class="btn-emoji">🔊</span> Reading…'
-      : '<span class="btn-emoji">▶️</span> Read it!';
+    els.speakLabel.textContent = !isSpeaking ? "Read it!" : isGettingReady ? "Getting ready" : "Reading";
+    els.jaw.ownerSVGElement.classList.toggle("is-talking", isSpeaking && !isGettingReady);
   }
 
   function updateStopButton() {
@@ -293,10 +318,13 @@
     cancelHeart();
     const run = ++playbackRun;
     isSpeaking = true;
+    isGettingReady = els.voiceSelect.value === heartVoice;
     updateSpeakingUI();
     showAudioHint(false);
     ensureVoices();
-    renderWords(text);
+    fitBubble();
+    findWords();
+    followWords = true;
 
     if (els.voiceSelect.value === heartVoice) {
       synth.cancel();
@@ -332,6 +360,10 @@
       if (controller.signal.aborted) return;
       await voice.readWithHeart(text, speed, audioContext, controller.signal, index => {
         els.voiceStatus.textContent = "";
+        if (isGettingReady) {
+          isGettingReady = false;
+          updateSpeakingUI();
+        }
         if (index === null) clearHighlight();
         else highlightAt(index);
       });
@@ -381,6 +413,7 @@
 
   function finishSpeaking() {
     isSpeaking = false;
+    isGettingReady = false;
     clearInterval(resumeTimer);
     updateSpeakingUI();
     clearHighlight();
@@ -454,6 +487,7 @@
         const transcript = Array.from(event.results, (result) => result[0].transcript)
           .join("").trim();
         els.text.value = transcript ? transcript.slice(0, els.text.maxLength) : previousText;
+        fitBubble();
         if (transcript) warmHeart();
       };
       session.onerror = (event) => {
@@ -506,6 +540,20 @@
   });
   els.text.addEventListener("input", warmHeart);
 
+  // Typing during playback: the voice finishes the words it was given, but they
+  // no longer match the box, so nothing lights up.
+  els.text.addEventListener("input", () => {
+    fitBubble();
+    clearHighlight();
+    words = [];
+  });
+  ["wheel", "touchmove"].forEach((type) => {
+    window.addEventListener(type, () => { followWords = false; }, { passive: true });
+  });
+  // A reload or the Back button can bring earlier text back into the box.
+  window.addEventListener("pageshow", fitBubble);
+  fitBubble();
+
   // Tap an example to drop it into the box and read it right away.
   els.examples.addEventListener("click", (e) => {
     const chip = e.target.closest(".chip");
@@ -518,7 +566,7 @@
   els.speedBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       selectedRate = parseFloat(btn.dataset.rate);
-      els.speedBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
+      els.speedBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
     });
   });
 

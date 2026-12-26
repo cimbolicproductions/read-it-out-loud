@@ -1,367 +1,373 @@
-/* ===========================================================================
-   Read It Out Loud! — kid-friendly styles
-   Bright, big, and bouncy. Large touch targets and high contrast so little
-   hands and early readers can use it easily.
-   ========================================================================= */
+/* Read It Out Loud. The look and its reasons are in DESIGN.md. */
 
-/* Make [hidden] actually hide, even against flex/grid display utilities. */
 [hidden] { display: none !important; }
 
 :root {
-  --purple: #7c4dff;
-  --purple-dark: #5e35d6;
-  --pink: #ff5fa2;
-  --yellow: #ffd23f;
-  --green: #2ecc71;
-  --red: #ff5252;
-  --ink: #21243d;
+  --sky: #2036a8;
+  --sky-deep: #182a87;
   --paper: #ffffff;
-  --radius: 22px;
-  --shadow: 0 10px 0 rgba(33, 36, 61, 0.12), 0 18px 40px rgba(33, 36, 61, 0.18);
+  --ink: #141a3a;
+  --ink-soft: #565e8c;
+  --voice: #ffd02e;
+  --listen: #ff6b4a;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --reader: "Andika", "Trebuchet MS", sans-serif;
 }
 
 * { box-sizing: border-box; }
 
-html, body { height: 100%; }
+html, body { overflow-x: hidden; overflow-x: clip; }
+html { background: var(--listen); -webkit-text-size-adjust: 100%; }
 
 body {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
   margin: 0;
-  font-family: "Fredoka", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
-  color: var(--ink);
-  /* Deep outer-space sky with a couple of colorful nebula glows */
-  background:
-    radial-gradient(ellipse at 18% 12%, rgba(124, 77, 255, 0.55) 0%, transparent 45%),
-    radial-gradient(ellipse at 82% 18%, rgba(255, 95, 162, 0.40) 0%, transparent 42%),
-    radial-gradient(ellipse at 50% 95%, rgba(46, 130, 220, 0.40) 0%, transparent 50%),
-    linear-gradient(180deg, #0b0b2e 0%, #070718 60%, #04040f 100%);
-  background-attachment: fixed;
-  min-height: 100%;
-  padding: clamp(12px, 3vw, 28px);
-  overflow-x: hidden;
+  background: var(--sky);
+  color: #fff;
+  font: 400 1.125rem/1.5 var(--reader);
   -webkit-font-smoothing: antialiased;
 }
 
-/* Twinkling starfield */
-.stars {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle, rgba(255,255,255,0.9) 1.4px, transparent 2px),
-    radial-gradient(circle, rgba(255,255,255,0.6) 1px, transparent 1.6px),
-    radial-gradient(circle, rgba(255,255,255,0.45) 1px, transparent 1.4px);
-  background-size: 140px 140px, 90px 90px, 60px 60px;
-  background-position: 0 0, 40px 60px, 20px 30px;
-  opacity: 0.85;
-  animation: twinkle 4s ease-in-out infinite;
-}
-@keyframes twinkle {
-  0%, 100% { opacity: 0.85; }
-  50% { opacity: 0.55; }
-}
+h1, h2, p { margin: 0; }
+button, select, textarea { font: inherit; color: inherit; }
+::selection { background: #b9c6ff; color: var(--ink); }
 
-/* Floating space objects (dinos, planets, comets, rocks) */
-.space {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-.floaty {
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+.defs { position: absolute; }
+.sky {
   position: absolute;
-  left: var(--x);
-  top: var(--y);
-  font-size: var(--s, 2rem);
-  line-height: 1;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
-  animation: drift var(--dur, 10s) ease-in-out var(--delay, 0s) infinite;
-  will-change: transform;
-}
-@keyframes drift {
-  0%, 100% { transform: translateY(0) rotate(-4deg); }
-  50%      { transform: translateY(-18px) rotate(4deg); }
-}
-
-.app {
-  position: relative;
-  z-index: 1;
-  max-width: 720px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(14px, 2.5vw, 20px);
-}
-
-/* ---------- Header ---------- */
-.hero { text-align: center; color: #fff; margin: 6px 0 2px; }
-
-.title {
-  font-size: clamp(2rem, 7vw, 3.4rem);
-  font-weight: 700;
-  margin: 0;
-  color: #fff;
-  text-shadow: 0 0 18px rgba(160, 130, 255, 0.9), 0 0 34px rgba(255, 95, 162, 0.6), 0 4px 0 rgba(0, 0, 0, 0.25);
-  line-height: 1.1;
-}
-
-.wave { display: inline-block; animation: wave 2.5s ease-in-out infinite; transform-origin: 70% 70%; }
-@keyframes wave {
-  0%, 60%, 100% { transform: rotate(0deg); }
-  70% { transform: rotate(-14deg); }
-  80% { transform: rotate(12deg); }
-  90% { transform: rotate(-8deg); }
-}
-
-.subtitle {
-  font-size: clamp(1rem, 3.4vw, 1.35rem);
-  font-weight: 500;
-  margin: 6px 0 0;
-  opacity: 0.95;
-}
-
-/* ---------- Cards ---------- */
-.card {
-  background: var(--paper);
-  border-radius: var(--radius);
-  padding: clamp(16px, 4vw, 24px);
-  box-shadow: var(--shadow);
-}
-
-/* ---------- Typing area ---------- */
-.text-input {
+  inset: 0;
+  z-index: -1;
   width: 100%;
-  font-family: inherit;
-  font-size: clamp(1.25rem, 4.5vw, 1.7rem);
-  font-weight: 500;
+  height: 900px;
+  max-height: 100%;
+  pointer-events: none;
+}
+
+.top, .talk {
+  width: 100%;
+  max-width: 1328px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 56px);
+}
+
+/* ---------- Title ---------- */
+.top { padding-top: clamp(16px, 3.4vh, 40px); }
+h1 {
+  font: 800 clamp(2.125rem, 5vw, 3.75rem)/1 "Grandstander", var(--reader);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.subtitle { margin-top: 8px; font-size: clamp(1.0625rem, 1.6vw, 1.25rem); text-wrap: balance; }
+
+/* ---------- Page: words on the left, the reader on the right ---------- */
+.talk {
+  position: relative;
+  z-index: 1; /* the dinosaur stands in front of the ground */
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(250px, 27vw, 350px);
+  column-gap: 52px;
+  padding-top: 18px;
+  padding-bottom: 54px;
+}
+.desk { position: relative; z-index: 1; min-width: 0; }
+
+/* ---------- Speech bubble ---------- */
+.bubble {
+  position: relative;
+  display: grid;
+  min-height: 196px;
+  border-radius: 28px;
+  background: var(--paper);
   color: var(--ink);
-  line-height: 1.4;
-  border: 4px solid #efe9ff;
-  border-radius: 16px;
-  padding: 16px 18px;
-  resize: vertical;
-  min-height: 96px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  background: #fbfaff;
 }
-.text-input::placeholder { color: #b7b3cc; font-weight: 500; }
-.text-input:focus {
-  outline: none;
-  border-color: var(--purple);
-  box-shadow: 0 0 0 5px rgba(124, 77, 255, 0.18);
+.bubble:focus-within { outline: 4px solid #9db0ff; }
+.bubble-tail {
+  position: absolute;
+  top: 66px;
+  left: calc(100% - 1px);
+  width: 60px;
+  height: 64px;
+  fill: var(--paper);
 }
 
-.examples-label {
-  margin: 18px 0 10px;
-  font-weight: 600;
-  font-size: 1.05rem;
-  color: #6b6890;
+/* The text box and an invisible copy of its text stack in one grid cell with
+   identical type. The copy's height sizes the bubble, so the box never scrolls. */
+.words {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 18px 28px 22px;
+  border: 0;
+  font-family: var(--reader);
+  font-weight: 400;
+  font-size: var(--word-size);
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.bubble[data-size="big"] { --word-size: clamp(2.25rem, 4.6vw, 3.75rem); }
+.bubble[data-size="medium"] { --word-size: clamp(1.75rem, 3.6vw, 2.625rem); }
+.bubble[data-size="small"] { --word-size: clamp(1.5rem, 2.4vw, 1.75rem); }
+
+.text-input {
+  position: relative; /* above the marks */
+  display: block;
+  height: 100%;
+  resize: none;
+  overflow: hidden;
+  background: none;
+  border-radius: inherit;
+  caret-color: var(--sky);
+}
+.text-input:focus { outline: none; }
+.text-input::placeholder { color: var(--ink-soft); opacity: 1; }
+
+.reading { visibility: hidden; }
+
+/* The yellow mark behind the word being said. Andika leaves a lot of room above
+   its letters, so the mark is trimmed to them and never touches the next line. */
+.marks { position: absolute; inset: 0; font-size: var(--word-size); }
+.mark { position: absolute; }
+.mark::before {
+  content: "";
+  position: absolute;
+  inset: 0.3em -0.09em 0.04em;
+  border-radius: 0.14em;
+  background: var(--voice);
 }
 
-.examples { display: flex; flex-wrap: wrap; gap: 10px; }
-
-.chip {
-  font-family: inherit;
-  font-size: 1rem;
-  font-weight: 500;
-  color: var(--purple-dark);
-  background: #f1ecff;
-  border: 2px solid #e2d8ff;
-  border-radius: 999px;
-  padding: 9px 15px;
-  cursor: pointer;
-  transition: transform 0.1s ease, background 0.15s ease;
-}
-.chip:hover { background: #e6dcff; }
-.chip:active { transform: scale(0.95); }
-
-/* ---------- Big buttons ---------- */
-.controls {
+/* ---------- Buttons ---------- */
+.actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: flex;
-  gap: 14px;
-  justify-content: center;
   flex-wrap: wrap;
+  gap: 12px;
+  /* Wide enough to cover the focus ring when it sits over a long passage. */
+  margin: 6px -8px 0;
+  padding: 10px 8px;
+  background: var(--sky);
 }
+
+.btn, .chip, .speed-btn {
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 140ms var(--ease-out), background-color 140ms ease, color 140ms ease;
+}
+.btn:active:not(:disabled), .chip:active, .speed-btn:active { transform: scale(0.97); }
 
 .btn {
-  font-family: inherit;
-  font-weight: 700;
-  font-size: clamp(1.3rem, 4.5vw, 1.7rem);
-  color: #fff;
-  border: none;
-  border-radius: 999px;
-  padding: 18px 34px;
-  cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.18);
-  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
-  user-select: none;
-}
-.btn:active { transform: translateY(5px); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.18); }
-.btn-emoji { font-size: 1.1em; }
-
-.btn-speak { background: var(--green); flex: 1 1 auto; max-width: 340px; justify-content: center; }
-.btn-speak.is-speaking { background: var(--purple); animation: pulse 1s ease-in-out infinite; }
-.btn-stop { background: var(--red); }
-
-.dictation {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  justify-content: center;
   gap: 12px;
-  margin-top: 12px;
+  min-height: 68px;
+  padding: 0 30px;
+  border-radius: 34px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.icon { flex: none; width: 1.75rem; height: 1.75rem; fill: currentColor; }
+
+.btn-speak { min-width: 246px; background: var(--voice); }
+.icon-busy, .is-speaking .icon-idle { display: none; }
+.is-speaking .icon-busy { display: block; }
+
+.btn-dictate .icon { color: #d9421f; }
+.btn-dictate[aria-pressed="true"] { background: var(--listen); }
+.btn-dictate[aria-pressed="true"] .icon { color: inherit; }
+
+.btn:disabled { background: var(--sky-deep); color: #a9b6f2; cursor: default; }
+
+.status { min-height: 1.75rem; font-weight: 700; }
+.status p:empty { display: none; }
+
+.notice {
+  margin-block: 4px 16px;
+  padding: 14px 20px;
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  text-wrap: pretty;
 }
 
-.btn-dictate {
-  background: #f1ecff;
-  color: var(--purple-dark);
-  box-shadow: 0 6px 0 #e2d8ff;
-  padding: 12px 24px;
-}
-.btn-dictate[aria-pressed="true"] {
-  background: var(--purple-dark);
+/* With no speech there is nothing to try or set. */
+#noSupport:not([hidden]) ~ :is(.tries, .settings) { display: none; }
+
+/* ---------- Example phrases ---------- */
+.tries { margin-top: 10px; }
+h2 { margin-bottom: 8px; font-size: 1.125rem; font-weight: 700; line-height: 1.4; }
+.examples { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip {
+  min-height: 46px;
+  padding: 4px 18px 6px;
+  border-radius: 23px;
+  background: var(--sky-deep);
   color: #fff;
-}
-.dictation-status {
-  flex: 1 1 190px;
-  margin: 0;
-  color: #4a4770;
-  font-weight: 500;
-}
-.dictation-status:empty { flex: 0; }
-
-.btn:disabled { filter: grayscale(0.6) opacity(0.55); cursor: not-allowed; box-shadow: 0 8px 0 rgba(0,0,0,0.12); }
-.btn:disabled:active { transform: none; }
-
-@keyframes pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.04); }
+  font-size: 1.125rem;
+  line-height: 1.3;
 }
 
-/* ---------- Reading stage (word highlighting) ---------- */
-.stage { text-align: center; }
-.reading {
-  font-size: clamp(1.6rem, 6vw, 2.6rem);
-  font-weight: 600;
-  line-height: 1.6;
-  color: #3a3760;
-  word-spacing: 2px;
-}
-.reading .word {
-  display: inline-block;
-  padding: 2px 6px;
-  margin: 2px 1px;
-  border-radius: 10px;
-  transition: background 0.1s ease, transform 0.1s ease, color 0.1s ease;
-}
-.reading .word.active {
-  background: var(--yellow);
-  color: #4a3b00;
-  transform: scale(1.12);
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
-}
-
-/* ---------- Settings ---------- */
-.settings-title { margin: 0 0 14px; font-size: 1.25rem; font-weight: 600; }
-
-.setting {
+/* ---------- Speed and voice ---------- */
+.settings {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
   flex-wrap: wrap;
-  padding: 10px 0;
-  border-top: 2px dashed #eee6ff;
+  align-items: center;
+  gap: 14px 32px;
+  margin-top: 20px;
 }
-.setting:first-of-type { border-top: none; }
-.setting-label { font-weight: 600; font-size: 1.1rem; color: #4a4770; }
+.setting { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.setting-label { font-weight: 700; }
 
-.speed-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.speeds { display: flex; gap: 4px; padding: 4px; border-radius: 26px; background: var(--sky-deep); }
 .speed-btn {
-  font-family: inherit;
-  font-size: 1rem;
-  font-weight: 600;
-  color: #6b6890;
-  background: #f4f1ff;
-  border: 3px solid transparent;
-  border-radius: 14px;
-  padding: 10px 16px;
-  cursor: pointer;
-  transition: all 0.12s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: transparent;
+  color: #fff;
+  font-weight: 700;
 }
-.speed-btn:hover { background: #ece5ff; }
-.speed-btn.is-active {
-  color: var(--purple-dark);
-  background: #fff;
-  border-color: var(--purple);
-  box-shadow: 0 4px 0 rgba(124, 77, 255, 0.25);
-}
+.speed-btn[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+.tracks { display: inline-flex; gap: 2px; }
+.tracks svg { width: 13px; height: 16px; fill: currentColor; }
+.tracks svg:nth-child(2) { transform: translateY(-4px); }
 
 .voice-select {
-  font-family: inherit;
-  font-size: 1rem;
-  font-weight: 500;
+  min-width: 0;
+  max-width: 280px;
+  min-height: 52px;
+  padding: 0 46px 0 20px;
+  border: 0;
+  border-radius: 26px;
+  appearance: none;
+  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141a3a' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E") no-repeat right 18px center / 18px;
   color: var(--ink);
-  background: #f4f1ff;
-  border: 3px solid #e2d8ff;
-  border-radius: 14px;
-  padding: 10px 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
   cursor: pointer;
-  max-width: 60%;
 }
-.voice-select:focus { outline: none; border-color: var(--purple); }
-.voice-help {
-  flex-basis: 100%;
-  margin: 0;
-  color: #4a4770;
-}
-.voice-status {
-  margin: 0;
-  text-align: center;
-  color: #fff;
-}
-.voice-status:empty { position: absolute; }
+.voice-help { flex-basis: 100%; margin-top: -4px; font-size: 1rem; color: #d5dcff; }
 
-/* ---------- Footer / misc ---------- */
-.footer { text-align: center; color: #fff; opacity: 0.9; font-size: 0.95rem; padding: 4px 0 10px; }
-
-.no-support {
-  background: #fff8e1;
-  color: #7a5c00;
-  border: 3px solid var(--yellow);
-  border-radius: var(--radius);
-  padding: 18px 20px;
-  font-size: 1.1rem;
-  font-weight: 500;
-  text-align: center;
+@media (hover: hover) and (pointer: fine) {
+  .btn-speak:hover { background: #ffdb5c; }
+  .btn-dictate:hover:not([aria-pressed="true"]), .btn-stop:hover:not(:disabled) { background: #e4e9ff; }
+  .chip:hover { background: #2f49c9; }
+  .speed-btn:hover:not([aria-pressed="true"]) { background: #2f49c9; }
 }
 
-.audio-hint {
-  margin: 0;
-  text-align: center;
-  background: rgba(255, 248, 225, 0.95);
-  color: #7a5c00;
-  border: 3px solid var(--yellow);
-  border-radius: 16px;
-  padding: 12px 16px;
+/* ---------- The dinosaur ---------- */
+.dino { position: relative; pointer-events: none; }
+.dino svg { position: absolute; display: block; overflow: visible; }
+/* All 3 parts share one scale: 1 drawing unit is --u wide. */
+.dino { --u: 1.24px; --rise: 34px; --sink: calc(54px + clamp(98px, 13.2vw - 78px, 270px)); }
+.dino-head { top: calc(-1 * var(--rise)); left: 0; width: calc(250 * var(--u)); }
+.dino-neck {
+  top: calc(210 * var(--u) - var(--rise));
+  left: 0;
+  width: calc(640 * var(--u));
+  height: calc(100% + var(--rise) + var(--sink) - (210 + 269) * var(--u));
+}
+.dino-body { bottom: calc(-1 * var(--sink)); left: 0; width: calc(640 * var(--u)); }
+.jaw { transform-origin: 138px 108px; }
+.is-talking .jaw { transform: rotate(-9deg); }
+.phone-star { display: none; }
+
+/* ---------- Ground ---------- */
+.ground { position: relative; height: clamp(168px, 14.5vw, 300px); color: var(--ink); }
+.land { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ground-text {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 20px;
+  padding: 0 16px 14px;
   font-size: 1rem;
-  font-weight: 500;
+  text-align: center;
 }
+.ground a { margin-block: -10px; padding-block: 10px; color: inherit; font-weight: 700; text-underline-offset: 3px; }
+.ground a:focus-visible { outline-color: var(--ink); }
 
 .sr-only {
   position: absolute;
-  width: 1px; height: 1px;
-  padding: 0; margin: -1px;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap; border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-/* Respect users who prefer less motion */
+/* ---------- Phones and small tablets: the head looks over the bubble ---------- */
+@media (max-width: 899px) {
+  .talk { display: block; padding-top: 18px; }
+  .top { padding-right: 176px; min-height: 138px; }
+  .dino { --u: 0.62px; position: absolute; top: -128px; right: 12px; width: 155px; height: 0; }
+  .dino-head { top: 0; }
+  .dino-neck { top: calc(210 * var(--u)); height: 60px; }
+  .dino .dino-body, .sky { display: none; }
+  .phone-star { display: block; }
+  .bubble { min-height: 190px; border-radius: 24px; }
+  .bubble-tail { top: -29px; left: auto; right: 108px; width: 30px; height: 32px; transform: rotate(-90deg); }
+  .words { padding: 16px 20px 20px; }
+  .actions { gap: 10px; }
+  .btn { flex: 1 1 0; min-height: 62px; padding: 0 14px; gap: 9px; font-size: 1.25rem; white-space: nowrap; }
+  .btn-speak { flex: 1 0 100%; min-width: 0; font-size: 1.5rem; }
+  .icon { width: 1.5rem; height: 1.5rem; }
+  .chip { padding-inline: 14px; }
+  .settings { display: grid; gap: 14px; }
+  .setting { display: grid; gap: 6px; }
+  .speed-btn { flex: 1; justify-content: center; padding: 0 6px; gap: 6px; }
+  .voice-select { width: 100%; max-width: none; }
+  .ground { height: 184px; }
+  .land { width: 1300px; }
+}
+
+@media (min-width: 560px) and (max-width: 899px) {
+  .btn-speak { flex: 1.5 1 0; }
+  .settings { grid-template-columns: 1fr 1fr; }
+  .voice-help { grid-column: 1 / -1; }
+}
+
+@media (max-width: 359px) {
+  .speed-btn { padding: 0 2px; gap: 4px; font-size: 1rem; }
+  .tracks { gap: 0; }
+}
+
+@media (min-width: 900px) and (max-width: 1099px) {
+  .btn { padding-inline: 20px; font-size: 1.3125rem; }
+  .btn-speak { min-width: 206px; }
+  .talk { column-gap: 40px; }
+  .bubble-tail { width: 46px; }
+  .dino { --u: 1px; --rise: 4px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .wave, .btn-speak.is-speaking, .btn-dictate, .reading .word,
-  .stars, .floaty { animation: none !important; transition: none !important; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+  .btn:active, .chip:active, .speed-btn:active { transform: none !important; }
 }
