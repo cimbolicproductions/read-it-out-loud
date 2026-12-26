@@ -39,7 +39,20 @@ always type your words instead.
 
 ## 🔊 Getting the most natural voice
 
-Voice quality comes from **your device**, not this app, so the best voices differ by browser and system:
+Choose **Heart (natural)** in the Voice menu and press **Read it!** for open-source
+Kokoro speech. Heart reads English and uses the model's word timings to highlight
+text. The first use downloads a voice model of about 90 MB, plus the playback
+engine. Synthesis runs in your browser, and typed text stays on your device
+when using Heart. On slower devices it can take a few seconds to start
+speaking. The browser voices are also available from the Voice menu.
+
+Heart uses the MIT-licensed [HeadTTS 2.0.0](https://github.com/wasya-co/head_tts),
+the [Apache-2.0 Kokoro model](https://huggingface.co/met4citizen/Kokoro-82M-v1.0-ONNX-HeadTTS)
+and [Transformers.js](https://github.com/huggingface/transformers.js).
+The HeadTTS browser modules are bundled with their license. The dictionary and
+engine assets download on demand.
+
+Available browser voices vary by device and operating system:
 
 - **Google Chrome / Microsoft Edge (desktop):** include high-quality "Google" and "Natural/Neural" voices — usually the best sounding.
 - **Safari on Mac / iPhone / iPad:** Siri-based voices sound very natural.
@@ -89,6 +102,7 @@ git push -u origin main
 index.html    # the page and layout
 styles.css    # bright, kid-friendly styling
 script.js     # dictation, playback, voice picking, word highlighting
+natural-voice.mjs # on-device Heart synthesis and timing
 ```
 
 ## 🛠️ Customizing

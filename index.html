@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <div class="stars" aria-hidden="true"></div>
@@ -83,6 +83,8 @@
       </button>
     </div>
 
+    <p id="voiceStatus" class="voice-status" role="status" aria-label="Voice playback"></p>
+
     <p id="audioHint" class="audio-hint" hidden>
       🔊 Can't hear it? Check these:
       turn the <strong>volume up</strong> · make sure the browser tab isn't <strong>muted</strong> ·
@@ -110,6 +112,7 @@
       <div class="setting">
         <label class="setting-label" for="voiceSelect">Voice</label>
         <select id="voiceSelect" class="voice-select" aria-label="Choose a voice"></select>
+        <p id="voiceHelp" class="voice-help" hidden>Heart reads English. First use downloads a voice model of about 90 MB, plus the playback engine.</p>
       </div>
     </section>
 
@@ -118,6 +121,6 @@
     </footer>
   </main>
 
-  <script src="script.js?v=2"></script>
+  <script src="script.js?v=3"></script>
 </body>
 </html>

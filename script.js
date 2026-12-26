@@ -9,6 +9,9 @@
 
   const synth = window.speechSynthesis;
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  const canUseHeart = AudioContext && window.Worker && window.WebAssembly;
+  const heartVoice = "heart";
 
   // --- Grab the page elements we need ---
   const els = {
@@ -20,6 +23,8 @@
     stage: document.getElementById("stage"),
     reading: document.getElementById("reading"),
     voiceSelect: document.getElementById("voiceSelect"),
+    voiceHelp: document.getElementById("voiceHelp"),
+    voiceStatus: document.getElementById("voiceStatus"),
     examples: document.getElementById("examples"),
     speedBtns: Array.from(document.querySelectorAll(".speed-btn")),
     noSupport: document.getElementById("noSupport"),
@@ -42,6 +47,8 @@
   let isSpeaking = false;
   let recognition = null;
   let finishingDictation = false;
+  let heartPlayback = null;
+  let audioContext;
 
   /* -------------------------------------------------------------------------
      VOICE SELECTION
@@ -80,10 +87,11 @@
   }
 
   function loadVoices() {
+    const selection = els.voiceSelect.value;
+    const previousVoice = voices[Number(selection)];
     voices = synth.getVoices().slice().sort((a, b) => scoreVoice(b) - scoreVoice(a));
-    if (!voices.length) return;
-
-    els.voiceSelect.innerHTML = "";
+    els.voiceSelect.replaceChildren();
+    if (!voices.length) els.voiceSelect.add(new Option("Browser default", "0"));
     voices.forEach((v, i) => {
       const opt = document.createElement("option");
       opt.value = String(i);
@@ -93,8 +101,9 @@
       els.voiceSelect.appendChild(opt);
     });
 
-    // The best-scoring voice is first, so select it by default.
-    els.voiceSelect.value = "0";
+    if (canUseHeart) els.voiceSelect.add(new Option("Heart (natural)", heartVoice));
+    const previousIndex = voices.findIndex(voice => previousVoice && voice.voiceURI === previousVoice.voiceURI);
+    els.voiceSelect.value = selection === heartVoice ? heartVoice : String(Math.max(0, previousIndex));
   }
 
   // Voices sometimes aren't ready on the very first click — reload if empty.
@@ -277,7 +286,8 @@
       return;
     }
 
-    const wasSpeaking = isSpeaking || synth.speaking || synth.pending;
+    const wasSpeaking = (isSpeaking && !heartPlayback) || synth.speaking || synth.pending;
+    cancelHeart();
     const run = ++playbackRun;
     isSpeaking = true;
     updateSpeakingUI();
@@ -285,7 +295,11 @@
     ensureVoices();
     renderWords(text);
 
-    if (wasSpeaking) {
+    if (els.voiceSelect.value === heartVoice) {
+      synth.cancel();
+      clearInterval(resumeTimer);
+      speakWithHeart(text, run);
+    } else if (wasSpeaking) {
       // We're interrupting ongoing speech. Cancelling then speaking in the same
       // tick can be swallowed by Chrome, so defer just this case.
       synth.cancel();
@@ -300,6 +314,44 @@
     }
   }
 
+  async function speakWithHeart(text, run) {
+    const controller = new AbortController();
+    heartPlayback = controller;
+    const speed = selectedRate;
+    els.voiceStatus.textContent = "Getting the Heart voice ready…";
+    try {
+      // Resume during the tap, before waiting on the model.
+      audioContext ??= new AudioContext();
+      const [voice] = await Promise.all([
+        import("./natural-voice.mjs?v=1"),
+        audioContext.resume(),
+      ]);
+      if (controller.signal.aborted) return;
+      await voice.readWithHeart(text, speed, audioContext, controller.signal, index => {
+        els.voiceStatus.textContent = "";
+        if (index === null) clearHighlight();
+        else highlightAt(index);
+      });
+    } catch {
+      if (!controller.signal.aborted) {
+        els.voiceSelect.value = "0";
+        els.voiceHelp.hidden = true;
+        els.voiceStatus.textContent = "Heart couldn’t read this. Tap Read it again to use your browser voice.";
+      }
+    } finally {
+      if (run === playbackRun) {
+        heartPlayback = null;
+        finishSpeaking();
+      }
+    }
+  }
+
+  function cancelHeart() {
+    heartPlayback?.abort();
+    heartPlayback = null;
+    els.voiceStatus.textContent = "";
+  }
+
   function finishSpeaking() {
     isSpeaking = false;
     clearInterval(resumeTimer);
@@ -309,6 +361,7 @@
 
   function stopSpeaking() {
     playbackRun++;
+    cancelHeart();
     synth.cancel();
     finishSpeaking();
     showAudioHint(false);
@@ -396,6 +449,10 @@
      WIRING UP THE BUTTONS
      ---------------------------------------------------------------------- */
   els.speakBtn.addEventListener("click", speak);
+  els.voiceSelect.addEventListener("change", () => {
+    els.voiceHelp.hidden = els.voiceSelect.value !== heartVoice;
+    els.voiceStatus.textContent = "";
+  });
   els.stopBtn.addEventListener("click", () => {
     if (recognition) finishDictation();
     else stopSpeaking();

@@ -313,6 +313,17 @@ body {
   max-width: 60%;
 }
 .voice-select:focus { outline: none; border-color: var(--purple); }
+.voice-help {
+  flex-basis: 100%;
+  margin: 0;
+  color: #4a4770;
+}
+.voice-status {
+  margin: 0;
+  text-align: center;
+  color: #fff;
+}
+.voice-status:empty { position: absolute; }
 
 /* ---------- Footer / misc ---------- */
 .footer { text-align: center; color: #fff; opacity: 0.9; font-size: 0.95rem; padding: 4px 0 10px; }
