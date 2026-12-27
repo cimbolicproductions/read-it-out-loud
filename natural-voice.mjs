@@ -3,19 +3,49 @@ import { pronunciationInput } from "./pronunciation.mjs";
 
 const dictionaryURL = "https://cdn.jsdelivr.net/npm/@met4citizen/headtts@2.0.0/dictionaries/";
 const transformersModule = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js";
+const model = "met4citizen/Kokoro-82M-v1.0-ONNX-HeadTTS";
 let readyEngine;
 
-export function prepareHeart(audioCtx) {
+async function usesGraphicsCard() {
+  const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+  return Boolean(adapter?.features.has("shader-f16"));
+}
+
+// What the first visit has to download, and whether this browser already has it.
+export async function voiceDownload() {
+  const [file, megabytes] = await usesGraphicsCard() ? ["model", 330] : ["model_quantized", 100];
+  const saved = await caches.match(`https://huggingface.co/${model}/resolve/main/onnx/${file}.onnx`);
+  return { megabytes, saved: Boolean(saved) };
+}
+
+export function prepareHeart(audioCtx, onProgress) {
   readyEngine ??= (async () => {
-    // The smaller GPU model requires half-precision support.
-    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
-    const endpoints = adapter?.features.has("shader-f16") ? ["webgpu", "wasm"] : ["wasm"];
     const engine = new HeadTTS({
-      audioCtx, endpoints, dictionaryURL, transformersModule,
-      dtypeWebgpu: "q8f16", dtypeWasm: "q8",
+      audioCtx, model, dictionaryURL, transformersModule,
+      workerModule: new URL("./heart-worker.mjs", import.meta.url).href,
+      endpoints: await usesGraphicsCard() ? ["webgpu", "wasm"] : ["wasm"],
+      // Only the full size model works on a graphics card. The fp16 file plays
+      // silence there, and q8f16 never finishes a sentence.
+      dtypeWebgpu: "fp32", dtypeWasm: "q8",
       defaultVoice: "af_heart", voices: ["af_heart"], splitSentences: false,
     });
-    await engine.connect();
+    // HeadTTS gives up 10 seconds after the last progress report. Starting the
+    // engine can take longer, and giving up throws the whole download away, so
+    // keep it waiting for up to a minute without news.
+    let lastNews = Date.now();
+    const keepWaiting = setInterval(() => {
+      if (Date.now() - lastNews < 60000) engine.ww?.onmessage?.({ data: { type: "progress", data: {} } });
+    }, 5000);
+    try {
+      await engine.connect(null, ({ loaded, total }) => {
+        // Tiny settings files arrive first and would read as finished.
+        if (total < 1e6) return;
+        lastNews = Date.now();
+        onProgress?.(loaded, total);
+      });
+    } finally {
+      clearInterval(keepWaiting);
+    }
     return engine;
   })().catch(error => {
     readyEngine = undefined;

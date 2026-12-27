@@ -42,7 +42,10 @@ always type your words instead.
 
 **Heart (natural)** is selected by default on supported browsers. It reads
 English with Kokoro speech and highlights each word using the model's timings.
-The first use downloads a voice model of about 90 MB, plus the playback engine.
+The first use downloads the voice and its playback engine: about 330 MB on a
+computer with a supported graphics card, or about 100 MB without one. The browser
+keeps it, so later visits start much faster. While it downloads, a little T. rex
+walks the voice across the page, and the dinosaur hums any word you tap.
 The app can start loading Heart while you type or dictate. Synthesis runs in
 your browser, and typed text stays on your device when using Heart. The Voice
 menu also offers your browser voices.

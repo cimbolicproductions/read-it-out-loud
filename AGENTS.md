@@ -2,6 +2,9 @@
 
 - Serve the repo over HTTP with `python -m http.server 8000`. GitHub Pages publishes the repository root from `main`. There is no build step or app backend.
 - `script.js` owns Say it dictation, device-voice playback, and the shared text box and controls. `natural-voice.mjs` handles the default Heart voice. Start model downloads during input or playback and keep synthesis browser-side.
+- The first visit is a long download, so the wait is part of the design. See "The wait" in `DESIGN.md`. The trail must show real progress only.
+- Graphics cards need the full size `fp32` model (325 MB). On 2026-12-26 the `fp16` file played silence and `q8f16` never finished a sentence. Listen to or measure the sound before trying a smaller one.
+- HeadTTS quits 10 seconds after its last progress report, which is shorter than some computers need to start the engine. `prepareHeart` keeps it waiting, and `heart-worker.mjs` reports real failures at once. Test voice changes with an empty browser profile, because a saved voice hides both problems.
 - `pronunciation.mjs` provides context-dependent phonetics for Heart. Keep the original word in HeadTTS subtitles so word timing and displayed spelling stay aligned.
 - Read `DESIGN.md` before changing how the page looks. Outer space, dinosaurs and rocks were asked for by the owner.
 - `#reading` is an invisible copy of the text box. It sizes the bubble and says where to put the yellow mark, so it must keep the same type styles as `#text`. Do not split it into elements per word; that shifts the letters.

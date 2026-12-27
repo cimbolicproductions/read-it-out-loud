@@ -148,6 +148,33 @@ h1 {
   background: var(--voice);
 }
 
+/* While the dinosaur can only hum, every word is a key to tap. The tint darkens
+   the paper but not the letters, because the button lies on top of them. */
+.taps { position: absolute; inset: 0; pointer-events: none; font-size: var(--word-size); }
+.tap {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  mix-blend-mode: multiply;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.tap::before {
+  content: "";
+  position: absolute;
+  inset: 0.3em -0.09em 0.04em;
+  border-radius: 0.14em;
+  background: #dbe3ff;
+  transition: background-color 140ms ease;
+}
+.tap:active::before { background: #a9baff; }
+.tap.is-humming::before { background: #fff; } /* lets the yellow mark show */
+.tap:focus-visible { outline: none; }
+.tap:focus-visible::before { outline: 3px solid var(--sky); outline-offset: 1px; }
+
 /* ---------- Buttons ---------- */
 .actions {
   position: sticky;
@@ -201,6 +228,31 @@ h1 {
 
 .status { min-height: 1.75rem; font-weight: 700; }
 .status p:empty { display: none; }
+
+/* ---------- The voice on its way (first visit) ---------- */
+.delivery { max-width: 620px; margin-block: 4px 18px; }
+.delivery-title { font-weight: 700; }
+.delivery p { text-wrap: pretty; }
+.trail { --at: 0; --walker: 92px; position: relative; height: 82px; margin-bottom: 6px; }
+.prints {
+  position: absolute;
+  inset: auto 0 0;
+  height: 34px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 44' fill='%235a70e0'%3E%3Cg transform='translate(2 0)'%3E%3Cellipse cx='7' cy='11' rx='6' ry='5'/%3E%3Cellipse cx='19.500' cy='11' rx='5' ry='2.500'/%3E%3Cellipse cx='16' cy='3.500' rx='4.600' ry='2.300' transform='rotate(-34 16 3.500)'/%3E%3Cellipse cx='16' cy='18.500' rx='4.600' ry='2.300' transform='rotate(34 16 18.500)'/%3E%3C/g%3E%3Cg transform='translate(34 21)'%3E%3Cellipse cx='7' cy='11' rx='6' ry='5'/%3E%3Cellipse cx='19.500' cy='11' rx='5' ry='2.500'/%3E%3Cellipse cx='16' cy='3.500' rx='4.600' ry='2.300' transform='rotate(-34 16 3.500)'/%3E%3Cellipse cx='16' cy='18.500' rx='4.600' ry='2.300' transform='rotate(34 16 18.500)'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 50px 34px round no-repeat;
+}
+.prints-done {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 44' fill='%23ffffff'%3E%3Cg transform='translate(2 0)'%3E%3Cellipse cx='7' cy='11' rx='6' ry='5'/%3E%3Cellipse cx='19.500' cy='11' rx='5' ry='2.500'/%3E%3Cellipse cx='16' cy='3.500' rx='4.600' ry='2.300' transform='rotate(-34 16 3.500)'/%3E%3Cellipse cx='16' cy='18.500' rx='4.600' ry='2.300' transform='rotate(34 16 18.500)'/%3E%3C/g%3E%3Cg transform='translate(34 21)'%3E%3Cellipse cx='7' cy='11' rx='6' ry='5'/%3E%3Cellipse cx='19.500' cy='11' rx='5' ry='2.500'/%3E%3Cellipse cx='16' cy='3.500' rx='4.600' ry='2.300' transform='rotate(-34 16 3.500)'/%3E%3Cellipse cx='16' cy='18.500' rx='4.600' ry='2.300' transform='rotate(34 16 18.500)'/%3E%3C/g%3E%3C/svg%3E");
+  clip-path: inset(0 calc((100% - var(--walker)) * (1 - var(--at)) + 44px) 0 0);
+}
+.walk { position: absolute; inset: 0 var(--walker) 7px 0; transform: translateX(calc(var(--at) * 100%)); }
+.walker { display: block; width: var(--walker); height: 100%; overflow: visible; transform-origin: 40% 100%; }
+/* New numbers come about once a second, so the walk glides from one to the next. */
+.delivery[data-state="walking"] :is(.walk, .prints-done) { transition: transform 1s linear, clip-path 1s linear; }
+.delivery.is-moving[data-state="walking"] .walker { animation: waddle 460ms ease-in-out infinite alternate; }
+@keyframes waddle { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+.delivery[data-state="arrived"] .parcel { display: none; }
+/* There is only one little T. rex. */
+body:has(.delivery:not([hidden])) .ground-rex { display: none; }
 
 .notice {
   margin-block: 4px 16px;
@@ -295,6 +347,7 @@ h2 { margin-bottom: 8px; font-size: 1.125rem; font-weight: 700; line-height: 1.4
 .jaw { transform-origin: 138px 108px; }
 .is-talking .jaw { transform: rotate(-9deg); }
 .phone-star { display: none; }
+.pupil { transition: transform 160ms var(--ease-out); }
 
 /* ---------- Ground ---------- */
 .ground { position: relative; height: clamp(168px, 14.5vw, 300px); color: var(--ink); }
@@ -370,4 +423,5 @@ h2 { margin-bottom: 8px; font-size: 1.125rem; font-weight: 700; line-height: 1.4
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; }
   .btn:active, .chip:active, .speed-btn:active { transform: none !important; }
+  .walker { animation: none !important; }
 }
