@@ -148,33 +148,6 @@ h1 {
   background: var(--voice);
 }
 
-/* While the dinosaur can only hum, every word is a key to tap. The tint darkens
-   the paper but not the letters, because the button lies on top of them. */
-.taps { position: absolute; inset: 0; pointer-events: none; font-size: var(--word-size); }
-.tap {
-  position: absolute;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  mix-blend-mode: multiply;
-  pointer-events: auto;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.tap::before {
-  content: "";
-  position: absolute;
-  inset: 0.3em -0.09em 0.04em;
-  border-radius: 0.14em;
-  background: #dbe3ff;
-  transition: background-color 140ms ease;
-}
-.tap:active::before { background: #a9baff; }
-.tap.is-humming::before { background: #fff; } /* lets the yellow mark show */
-.tap:focus-visible { outline: none; }
-.tap:focus-visible::before { outline: 3px solid var(--sky); outline-offset: 1px; }
-
 /* ---------- Buttons ---------- */
 .actions {
   position: sticky;
@@ -347,7 +320,6 @@ h2 { margin-bottom: 8px; font-size: 1.125rem; font-weight: 700; line-height: 1.4
 .jaw { transform-origin: 138px 108px; }
 .is-talking .jaw { transform: rotate(-9deg); }
 .phone-star { display: none; }
-.pupil { transition: transform 160ms var(--ease-out); }
 
 /* ---------- Ground ---------- */
 .ground { position: relative; height: clamp(168px, 14.5vw, 300px); color: var(--ink); }

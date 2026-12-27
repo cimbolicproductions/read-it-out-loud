@@ -27,8 +27,6 @@
     reading: document.getElementById("reading"),
     marks: document.getElementById("marks"),
     jaw: document.getElementById("jaw"),
-    pupil: document.getElementById("pupil"),
-    taps: document.getElementById("taps"),
     delivery: document.getElementById("delivery"),
     trail: document.getElementById("trail"),
     deliveryTitle: document.getElementById("deliveryTitle"),
@@ -65,10 +63,6 @@
   let audioContext;
   let heartModule;
   let heartWarmup;
-  let textIsTaken = false; // the voice has been given its words
-  let tune = 0; // counts hums, so a new one cuts off the last
-  let humVolume = null; // set while the dinosaur is humming
-  let lastTap = { index: -1, times: 0 };
   const delivery = { state: "waiting", isFirst: false, megabytes: 0, loaded: 0, total: 0, seen: [], timer: null };
 
   /* -------------------------------------------------------------------------
@@ -201,32 +195,21 @@
     const at = index + readingOffset;
     const target = words.find(({ start, end }) => at >= start && at < end);
     clearHighlight();
-    moveJaw(target ? target.word : "a", 17);
-    if (target) markWord(target);
-  }
+    moveJaw(target ? target.word : "a");
+    if (!target) return;
 
-  function markWord(target) {
-    const range = rangeOf(target);
+    const range = document.createRange();
+    range.setStart(els.reading.firstChild, target.start);
+    range.setEnd(els.reading.firstChild, target.end);
+    const bubble = els.bubble.getBoundingClientRect();
     // A very long word can wrap, which gives it one box per line.
     for (const box of range.getClientRects()) {
       const mark = document.createElement("span");
       mark.className = "mark";
-      placeOver(mark, box);
+      mark.style.cssText = `left:${box.left - bubble.left}px;top:${box.top - bubble.top}px;width:${box.width}px;height:${box.height}px`;
       els.marks.append(mark);
     }
     keepInView(range.getBoundingClientRect());
-  }
-
-  function rangeOf({ start, end }) {
-    const range = document.createRange();
-    range.setStart(els.reading.firstChild, start);
-    range.setEnd(els.reading.firstChild, end);
-    return range;
-  }
-
-  function placeOver(element, box) {
-    const bubble = els.bubble.getBoundingClientRect();
-    element.style.cssText = `left:${box.left - bubble.left}px;top:${box.top - bubble.top}px;width:${box.width}px;height:${box.height}px`;
   }
 
   // Only moves the page when the word is off the screen or behind the buttons,
@@ -240,135 +223,27 @@
 
   function clearHighlight() {
     els.marks.replaceChildren();
-    els.taps.querySelector(".is-humming")?.classList.remove("is-humming");
   }
 
   // The dinosaur opens its mouth about once per vowel sound in the word.
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  function beatsIn(word) {
-    return Math.min(4, word.replace(/e\b/i, "").match(/[aeiouy]+/gi)?.length || 1);
-  }
-
-  function moveJaw(word, opening, beat = 190 / selectedRate) {
+  function moveJaw(word) {
     if (reducedMotion.matches) return;
+    const beats = Math.min(4, word.replace(/e\b/i, "").match(/[aeiouy]+/gi)?.length || 1);
     els.jaw.getAnimations().forEach((animation) => animation.cancel());
     els.jaw.animate(
-      [{ transform: "rotate(-4deg)" }, { transform: `rotate(-${opening}deg)`, offset: 0.4 }, { transform: "rotate(-4deg)" }],
-      { duration: beat, iterations: beatsIn(word), easing: "ease-in-out" },
+      [{ transform: "rotate(-4deg)" }, { transform: "rotate(-17deg)", offset: 0.4 }, { transform: "rotate(-4deg)" }],
+      { duration: 190 / selectedRate, iterations: beats, easing: "ease-in-out" },
     );
   }
 
   /* -------------------------------------------------------------------------
      WAITING FOR THE VOICE
-     The first visit downloads a big voice file. Two things make that wait
-     feel short: you can see it coming, and there is something to do.
-     - The little T. rex carries the voice along a trail. Where it stands is
-       the real share of the file that has arrived.
-     - Until the voice is ready the dinosaur hums. It hums the words in the
-       bubble, then hums back any word you tap, one beat for each vowel sound.
+     The first visit downloads a big voice file. The little T. rex carries the
+     voice along a trail, and where it stands is the real share that has arrived.
+     Nothing makes a sound here: any sound before the words seems like a broken
+     voice.
      ---------------------------------------------------------------------- */
-  const humMelody = [174.6, 220, 261.6, 220, 293.7, 261.6, 196, 220]; // every note fits with every other
-
-  function startHumming(run) {
-    if (run !== playbackRun || !isGettingReady) return;
-    humVolume = audioContext.createGain();
-    humVolume.connect(audioContext.destination);
-    els.voiceStatus.textContent = "The dinosaur can hum while it gets ready. Tap a word!";
-    placeTaps();
-    humThrough(++tune);
-  }
-
-  function stopHumming() {
-    if (!humVolume) return;
-    tune++;
-    humVolume.gain.setTargetAtTime(0, audioContext.currentTime, 0.03);
-    humVolume = null;
-    lastTap = { index: -1, times: 0 };
-    els.taps.hidden = true;
-    els.taps.replaceChildren();
-    els.voiceStatus.textContent = "";
-    els.pupil.style.transform = "";
-    clearHighlight();
-  }
-
-  // Shows how it works by humming the start of the passage once.
-  async function humThrough(thisTune) {
-    for (let index = 0; index < Math.min(words.length, 12); index++) {
-      await hum(index, index);
-      if (thisTune !== tune) return;
-    }
-  }
-
-  function hum(index, note) {
-    const { word } = words[index];
-    const beat = 0.24 / selectedRate;
-    const length = beat * beatsIn(word);
-    clearHighlight();
-    markWord(words[index]);
-    els.taps.children[index]?.classList.add("is-humming");
-    moveJaw(word, 9, beat * 1000);
-    playHum(humMelody[note % humMelody.length], beat, length);
-    const thisTune = tune;
-    return new Promise((resolve) => setTimeout(() => {
-      if (thisTune === tune) clearHighlight();
-      setTimeout(resolve, 70);
-    }, length * 1000));
-  }
-
-  // A soft "mm" made by the browser, so it needs no download of its own.
-  function playHum(pitch, beat, length) {
-    const start = audioContext.currentTime + 0.01;
-    const end = start + length;
-    const envelope = audioContext.createGain();
-    const closedMouth = audioContext.createBiquadFilter();
-    closedMouth.type = "lowpass";
-    closedMouth.frequency.value = 720;
-    envelope.gain.setValueAtTime(0, start);
-    envelope.connect(closedMouth).connect(humVolume);
-    for (const [type, detune] of [["sawtooth", 0], ["triangle", 9]]) {
-      const voice = audioContext.createOscillator();
-      voice.type = type;
-      voice.detune.value = detune;
-      for (let at = start; at < end - 0.01; at += beat) {
-        voice.frequency.setValueAtTime(pitch * 0.9, at);
-        voice.frequency.exponentialRampToValueAtTime(pitch, at + 0.07);
-      }
-      voice.connect(envelope);
-      voice.start(start);
-      voice.stop(end + 0.1);
-    }
-    for (let at = start; at < end - 0.01; at += beat) {
-      envelope.gain.linearRampToValueAtTime(0.2, at + 0.04);
-      envelope.gain.linearRampToValueAtTime(0.03, at + beat - 0.01);
-    }
-    envelope.gain.linearRampToValueAtTime(0, end + 0.08);
-  }
-
-  // Puts a button over each word. The typed text underneath never changes.
-  function placeTaps() {
-    els.taps.hidden = false;
-    els.taps.replaceChildren(...words.map((target, index) => {
-      const tap = document.createElement("button");
-      tap.type = "button";
-      tap.className = "tap";
-      tap.dataset.index = index;
-      tap.setAttribute("aria-label", target.word);
-      tap.tabIndex = index < 12 ? 0 : -1; // a long passage shouldn't trap the Tab key
-      placeOver(tap, rangeOf(target).getClientRects()[0]);
-      return tap;
-    }));
-  }
-
-  function lookAt(x, y) {
-    const eye = els.pupil.parentNode.getBoundingClientRect();
-    const scale = eye.width / 250;
-    const dx = x - (eye.left + 112 * scale);
-    const dy = y - (eye.top + 72 * scale);
-    const far = Math.hypot(dx, dy) || 1;
-    // The drawing already looks 5 left and 4 down from the middle of the eye.
-    els.pupil.style.transform = `translate(${(dx / far) * 7 + 5}px, ${(dy / far) * 7 - 4}px)`;
-  }
-
   function showDownload(loaded, total) {
     if (total !== delivery.total) delivery.seen = [];
     Object.assign(delivery, { loaded, total });
@@ -521,7 +396,6 @@
     const run = ++playbackRun;
     isSpeaking = true;
     isGettingReady = els.voiceSelect.value === heartVoice;
-    textIsTaken = false;
     updateSpeakingUI();
     showAudioHint(false);
     ensureVoices();
@@ -532,7 +406,7 @@
     if (els.voiceSelect.value === heartVoice) {
       synth.cancel();
       clearInterval(resumeTimer);
-      speakWithHeart(run);
+      speakWithHeart(text, run);
     } else if (wasSpeaking) {
       // We're interrupting ongoing speech. Cancelling then speaking in the same
       // tick can be swallowed by Chrome, so defer just this case.
@@ -548,11 +422,11 @@
     }
   }
 
-  async function speakWithHeart(run) {
+  async function speakWithHeart(text, run) {
     const controller = new AbortController();
     heartPlayback = controller;
-    // A loaded voice usually answers within 2 seconds, too soon for a hum.
-    const humSoon = setTimeout(startHumming, delivery.state === "arrived" ? 2000 : 600, run);
+    const speed = selectedRate;
+    els.voiceStatus.textContent = "Getting the Heart voice ready…";
     try {
       // Resume during the tap, before waiting on the model.
       audioContext ??= new AudioContext();
@@ -561,15 +435,10 @@
         audioContext.resume(),
       ]);
       if (controller.signal.aborted) return;
-      // The words and the speed may have changed during the wait.
-      const text = els.text.value.trim();
-      if (!text) return;
-      findWords();
-      textIsTaken = true;
-      await voice.readWithHeart(text, selectedRate, audioContext, controller.signal, index => {
+      await voice.readWithHeart(text, speed, audioContext, controller.signal, index => {
+        els.voiceStatus.textContent = "";
         if (isGettingReady) {
           isGettingReady = false;
-          stopHumming();
           updateSpeakingUI();
         }
         if (index === null) clearHighlight();
@@ -577,14 +446,12 @@
       });
     } catch {
       if (!controller.signal.aborted) {
-        stopHumming();
         els.voiceSelect.value = "0";
         voiceIsChosen = true;
         showVoiceHelp();
         els.voiceStatus.textContent = "Heart couldn’t read this. Tap Read it again to use your browser voice.";
       }
     } finally {
-      clearTimeout(humSoon);
       if (run === playbackRun) {
         heartPlayback = null;
         finishSpeaking();
@@ -643,7 +510,6 @@
   }
 
   function cancelHeart() {
-    stopHumming();
     heartPlayback?.abort();
     heartPlayback = null;
     els.voiceStatus.textContent = "";
@@ -652,7 +518,6 @@
   function finishSpeaking() {
     isSpeaking = false;
     isGettingReady = false;
-    stopHumming();
     clearInterval(resumeTimer);
     updateSpeakingUI();
     clearHighlight();
@@ -780,42 +645,18 @@
   });
   els.text.addEventListener("input", warmHeart);
 
+  // Typing during playback: the voice finishes the words it was given, but they
+  // no longer match the box, so nothing lights up.
   els.text.addEventListener("input", () => {
     fitBubble();
     clearHighlight();
-    tune++;
-    if (humVolume && !textIsTaken) {
-      // Still waiting: the dinosaur will read whatever the box says by then.
-      findWords();
-      placeTaps();
-    } else {
-      // The voice finishes the words it was given, but they no longer match the
-      // box, so nothing lights up.
-      words = [];
-      els.taps.hidden = true;
-    }
+    words = [];
     if (delivery.state === "arrived" && !isSpeaking) {
       delivery.isFirst = false;
       showDeliveryPanel();
     }
   });
 
-  // Tap a word to hear it hummed. Tapping the same one again climbs the tune.
-  els.taps.addEventListener("click", (e) => {
-    const index = Number(e.target.closest(".tap")?.dataset.index ?? -1);
-    if (index < 0) return;
-    lastTap = { index, times: index === lastTap.index ? lastTap.times + 1 : 0 };
-    const box = e.target.getBoundingClientRect();
-    lookAt(box.left + box.width / 2, box.top + box.height / 2);
-    tune++;
-    hum(index, index + lastTap.times);
-  });
-  window.addEventListener("pointermove", (e) => {
-    if (humVolume && !reducedMotion.matches) lookAt(e.clientX, e.clientY);
-  }, { passive: true });
-  window.addEventListener("resize", () => {
-    if (!els.taps.hidden) placeTaps();
-  });
   ["wheel", "touchmove"].forEach((type) => {
     window.addEventListener(type, () => { followWords = false; }, { passive: true });
   });
