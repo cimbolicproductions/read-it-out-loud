@@ -129,6 +129,7 @@
     const previousIndex = voices.findIndex(voice => previousVoice && voice.voiceURI === previousVoice.voiceURI);
     els.voiceSelect.value = !voiceIsChosen ? defaultVoice()
       : selection === heartVoice ? heartVoice : String(Math.max(0, previousIndex));
+    if (delivery.state === "waiting") showDelivery("waiting"); // the words depend on the voices
     showVoiceHelp();
   }
 
@@ -241,6 +242,7 @@
      WAITING FOR THE VOICE
      The first visit downloads a big voice file. The little T. rex carries the
      voice along a trail, and where it stands is the real share that has arrived.
+     The browser voice does the reading until then.
      Nothing makes a sound here: any sound before the words seems like a broken
      voice.
      ---------------------------------------------------------------------- */
@@ -255,6 +257,7 @@
   }
 
   function showDelivery(state) {
+    const canReadNow = voices.length > 0;
     delivery.state = state;
     clearInterval(delivery.timer);
     if (state === "walking") delivery.timer = setInterval(showTimeLeft, 1000);
@@ -264,14 +267,16 @@
     }
     els.delivery.dataset.state = state;
     els.deliveryTitle.textContent = {
-      waiting: "First time here? The dinosaur needs its voice.",
-      walking: "The little T. rex is bringing the dinosaur its voice.",
-      arrived: "The dinosaur has its voice!",
+      waiting: canReadNow ? "First time here? The dinosaur can read to you right away."
+        : "First time here? The dinosaur needs its voice.",
+      walking: `The little T. rex is bringing the dinosaur ${canReadNow ? "a more natural" : "its"} voice.`,
+      arrived: canReadNow ? "The dinosaur’s new voice is here!" : "The dinosaur has its voice!",
     }[state];
     els.deliveryNote.textContent = {
-      waiting: `The little T. rex brings it when you start. That can take a minute or two (about ${delivery.megabytes}\u00a0MB), then it stays here.`,
+      waiting: `When you start, the little T. rex goes to get ${canReadNow ? "a more natural voice" : "it"}. That can take a minute or two (about ${delivery.megabytes}\u00a0MB), then it stays here.`,
       walking: "Setting off…",
-      arrived: heartIsQuick ? "It stays here, so next time is quick." : "It stays here, so it won’t need to download again.",
+      arrived: (canReadNow ? "You will hear it on the next reading. " : "")
+        + (heartIsQuick ? "It stays here, so next time is quick." : "It stays here, so it won’t need to download again."),
     }[state];
     showDeliveryPanel();
   }
@@ -393,17 +398,20 @@
 
     const wasSpeaking = (isSpeaking && !heartPlayback) || synth.speaking || synth.pending;
     cancelHeart();
+    ensureVoices();
+    const withHeart = els.voiceSelect.value === heartVoice && !isWaitingForDownload();
     const run = ++playbackRun;
     isSpeaking = true;
-    isGettingReady = els.voiceSelect.value === heartVoice;
+    isGettingReady = withHeart;
     updateSpeakingUI();
     showAudioHint(false);
-    ensureVoices();
     fitBubble();
     findWords();
     followWords = true;
 
-    if (els.voiceSelect.value === heartVoice) {
+    warmHeart();
+    if (withHeart) {
+      if (delivery.state === "arrived") dismissDelivery();
       synth.cancel();
       clearInterval(resumeTimer);
       speakWithHeart(text, run);
@@ -420,6 +428,12 @@
       synth.resume();  // unpause if a previous run left it paused (silent)
       speakNow(text, run);
     }
+  }
+
+  // On a first visit the best browser voice reads while Heart downloads. Each
+  // reading keeps the voice it started with.
+  function isWaitingForDownload() {
+    return delivery.isFirst && delivery.state !== "arrived" && voices.length > 0;
   }
 
   async function speakWithHeart(text, run) {
@@ -446,10 +460,7 @@
       });
     } catch {
       if (!controller.signal.aborted) {
-        els.voiceSelect.value = "0";
-        voiceIsChosen = true;
-        showVoiceHelp();
-        els.voiceStatus.textContent = "Heart couldn’t read this. Tap Read it again to use your browser voice.";
+        useBrowserVoice("Heart couldn’t read this. Tap Read it again to use your browser voice.");
       }
     } finally {
       if (run === playbackRun) {
@@ -459,8 +470,15 @@
     }
   }
 
+  function useBrowserVoice(message) {
+    els.voiceSelect.value = "0";
+    voiceIsChosen = true;
+    showVoiceHelp();
+    els.voiceStatus.textContent = message;
+  }
+
   function loadHeartModule() {
-    heartModule ??= import("./natural-voice.mjs?v=4").catch(error => {
+    heartModule ??= import("./natural-voice.mjs?v=5").catch(error => {
       heartModule = undefined;
       throw error;
     });
@@ -493,6 +511,8 @@
       + (isQuick ? "" : " Each reading takes longer to start on this device.");
     if (delivery.state === "waiting") showDelivery("waiting");
     showVoiceHelp();
+    // Nothing to download, so have it ready before the first tap.
+    if (saved) warmHeart();
   }
 
   function showVoiceHelp() {
@@ -500,13 +520,25 @@
     showDeliveryPanel();
   }
 
+  function dismissDelivery() {
+    delivery.isFirst = false;
+    showDeliveryPanel();
+  }
+
   function warmHeart() {
-    if (heartWarmup || els.voiceSelect.value !== heartVoice || navigator.connection?.saveData ||
-        !/[\p{L}\p{N}]/u.test(els.text.value)) return;
+    if (heartWarmup || els.voiceSelect.value !== heartVoice) return;
     heartWarmup = fetchHeart().catch(() => {
-      // If the warm-up fails, an explicit playback gets a fresh attempt.
-      heartWarmup = undefined;
+      heartWarmup = undefined; // picking Heart again gets a fresh attempt
+      // A reading that is waiting for Heart shows its own message.
+      if (voices.length && !heartPlayback && els.voiceSelect.value === heartVoice) {
+        useBrowserVoice("Heart couldn’t load here. Your browser voice will read instead.");
+      }
     });
+  }
+
+  // Words in the box mean a reading is coming, so the download can start.
+  function warmHeartForText() {
+    if (!navigator.connection?.saveData && /[\p{L}\p{N}]/u.test(els.text.value)) warmHeart();
   }
 
   function cancelHeart() {
@@ -592,7 +624,7 @@
           .join("").trim();
         els.text.value = transcript ? transcript.slice(0, els.text.maxLength) : previousText;
         fitBubble();
-        if (transcript) warmHeart();
+        if (transcript) warmHeartForText();
       };
       session.onerror = (event) => {
         if (recognition === session) resetDictation(dictationError(event.error));
@@ -643,7 +675,7 @@
       speak();
     }
   });
-  els.text.addEventListener("input", warmHeart);
+  els.text.addEventListener("input", warmHeartForText);
 
   // Typing during playback: the voice finishes the words it was given, but they
   // no longer match the box, so nothing lights up.
@@ -651,10 +683,7 @@
     fitBubble();
     clearHighlight();
     words = [];
-    if (delivery.state === "arrived" && !isSpeaking) {
-      delivery.isFirst = false;
-      showDeliveryPanel();
-    }
+    if (delivery.state === "arrived" && !isSpeaking) dismissDelivery();
   });
 
   ["wheel", "touchmove"].forEach((type) => {

@@ -47,8 +47,12 @@ English with Kokoro speech and highlights each word using the model's timings.
 The first use downloads the voice and its playback engine: about 330 MB on a
 computer with a supported graphics card, or about 100 MB without one. The browser
 keeps it, so later visits start much faster. While it downloads, a little T. rex
-walks the voice across the page.
-The app can start loading Heart while you type or dictate. Synthesis runs in
+walks the voice across the page, and your best browser voice does the reading.
+Heart takes over on the first reading after it arrives. The download starts when you
+first type, dictate or tap Read it, never just from opening the page.
+
+Once Heart is saved, it starts when the page opens and quietly practices one
+sentence, so readings begin in about a second. Synthesis runs in
 your browser, and typed text stays on your device when using Heart. The Voice
 menu also offers your browser voices.
 

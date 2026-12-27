@@ -23,10 +23,11 @@ export async function voiceDownload() {
 
 export function prepareHeart(audioCtx, onProgress) {
   readyEngine ??= (async () => {
+    const isQuick = await usesGraphicsCard();
     const engine = new HeadTTS({
       audioCtx, model, dictionaryURL, transformersModule,
       workerModule: new URL("./heart-worker.mjs", import.meta.url).href,
-      endpoints: await usesGraphicsCard() ? ["webgpu", "wasm"] : ["wasm"],
+      endpoints: isQuick ? ["webgpu", "wasm"] : ["wasm"],
       // Only the full size model works on a graphics card. The fp16 file plays
       // silence there, and q8f16 never finishes a sentence.
       dtypeWebgpu: "fp32", dtypeWasm: "q8",
@@ -48,6 +49,15 @@ export function prepareHeart(audioCtx, onProgress) {
       });
     } finally {
       clearInterval(keepWaiting);
+    }
+    // The first reading is about a second slower than the rest, so do one now
+    // that nobody hears. It also proves the voice works before the page uses it.
+    if (isQuick) {
+      const practice = await renderPart(engine, { text: "Hello there." }, 1);
+      if (practice.error) {
+        engine.ww?.terminate();
+        throw practice.error;
+      }
     }
     return engine;
   })().catch(error => {
