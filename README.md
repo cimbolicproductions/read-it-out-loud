@@ -73,7 +73,7 @@ Available browser voices vary by device and operating system:
 
 The app automatically selects the best voice it can find. You can pick a different one from the **Voice** menu. On some devices you can download extra "enhanced/natural" voices in your system settings (e.g. *Settings → Accessibility → Spoken Content → Voices*), and they'll show up in the menu.
 
-> Note: a few ultra-natural online voices don't report word timings, so the word-highlighting may not light up with them — the reading itself still works perfectly.
+> Note: some voices, including those in Chrome on Android, don't report which word they are on. The app then estimates the timing and learns each voice's pace, so words still light up, but a word can light a little early or late.
 
 ## 🖥️ Run it locally
 

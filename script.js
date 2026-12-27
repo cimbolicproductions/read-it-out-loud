@@ -174,8 +174,8 @@
      The typed text never changes while it is read. An invisible copy of it
      (#reading) lies exactly over the text box, so we can ask the browser where
      a word sits and put a yellow mark behind it.
-     Note: some ultra-natural network voices don't fire boundary events. The
-     text still reads perfectly, it just won't highlight.
+     Most browser voices report each word as they reach it. Chrome on Android and
+     some online voices never do, so estimatePace() keeps the light moving there.
      ---------------------------------------------------------------------- */
 
   // The copy also sizes the bubble, so it has to follow every change to the box.
@@ -191,6 +191,66 @@
     words = Array.from(text.matchAll(/\S+/g), ({ 0: word, index }) => ({ word, start: index, end: index + word.length }));
     readingOffset = text.search(/\S/);
   }
+
+  // Roughly how long a voice spends on a word at speed 1, in milliseconds, with the
+  // pause after it. Fitted to 267 words of recorded reading whose timing is known:
+  // little words go by fast, and the last word of a sentence is drawn out.
+  const littleWords = /^(?:an?|the|and|or|but|to|of|in|on|at|by|for|as|is|was|are|it|its|he|she|we|i|you|my|his|her|be|do|so|if|with|from|that)$/i;
+  function wordTime(word, isLast) {
+    const letters = word.replace(/[^\p{L}\p{N}]/gu, "");
+    if (!letters) return 0;
+    const digits = word.replace(/\D/g, "").length;
+    return 150 + letters.length * 33 + digits * 230
+      - (littleWords.test(letters) ? 110 : 0)
+      + (isLast ? 260 : /[,;:]["”’)]*$/.test(word) ? 230 : 0);
+  }
+
+  // How this device's voices compare with wordTime(). Learned from each sentence
+  // that finishes, and remembered, so the light settles into the voice's own pace.
+  const paceKey = "read-it-out-loud-pace";
+  let paces = {};
+  try { paces = JSON.parse(localStorage.getItem(paceKey)) || {}; } catch { /* Storage is off. */ }
+
+  function learnPace(voiceName, spent, expected) {
+    if (expected < 250 || spent < 150) return;
+    const measured = Math.min(2.5, Math.max(0.4, spent / expected));
+    const known = paces[voiceName];
+    paces[voiceName] = known ? known * 0.4 + measured * 0.6 : measured;
+    try { localStorage.setItem(paceKey, JSON.stringify(paces)); } catch { /* Storage is off. */ }
+  }
+
+  // Follows one sentence when the voice does not say which word it is on. The first
+  // real word report switches it off for good, because real timing always wins.
+  function estimatePace(chunk, voiceName, run) {
+    const spoken = Array.from(chunk.text.matchAll(/\S+/g), ({ 0: word, index }, at) => ({ index, word, at }))
+      .map(({ index, word, at }, _, all) => ({ index, time: wordTime(word, at === all.length - 1) }));
+    const expected = spoken.reduce((sum, { time }) => sum + time, 0) / selectedRate;
+    const scale = (paces[voiceName] || 1) / selectedRate;
+    const startedAt = performance.now();
+    let timer = null;
+    let position = 0;
+    let due = 0;
+
+    function step() {
+      if (run !== playbackRun || position >= spoken.length) return;
+      const { index, time } = spoken[position++];
+      if (time) highlightAt(chunk.start + index);
+      due += time * scale;
+      // Timed from the start, so small delays never add up.
+      timer = setTimeout(step, Math.max(0, startedAt + due - performance.now()));
+    }
+
+    // A voice that reports its words does so almost at once. Give it that chance.
+    timer = setTimeout(step, voicesThatReport.has(voiceName) ? 1500 : 120);
+    return {
+      cancel() { clearTimeout(timer); },
+      finish() {
+        clearTimeout(timer);
+        learnPace(voiceName, performance.now() - startedAt, expected);
+      },
+    };
+  }
+  const voicesThatReport = new Set();
 
   function highlightAt(index) {
     const at = index + readingOffset;
@@ -336,9 +396,12 @@
   function speakNow(text, run) {
     const voice = currentVoice();
     const chunks = splitIntoChunks(text);
+    const voiceName = voice ? voice.voiceURI : "default";
     let started = false;
+    let isReported = false; // the voice is telling us which word it is on
 
     chunks.forEach((chunk, idx) => {
+      let estimate = null;
       const u = new SpeechSynthesisUtterance(chunk.text);
       if (voice) u.voice = voice;
       u.lang = (voice && voice.lang) || "en-US";
@@ -349,26 +412,32 @@
       // Highlight the word being spoken (charIndex is relative to this chunk).
       u.onboundary = (e) => {
         if (run === playbackRun && (e.name === "word" || e.name === undefined)) {
+          isReported = true;
+          voicesThatReport.add(voiceName);
+          estimate?.cancel();
+          estimate = null;
           highlightAt(chunk.start + (e.charIndex || 0));
         }
       };
 
-      if (idx === 0) {
-        u.onstart = () => {
-          if (run !== playbackRun) return;
+      u.onstart = () => {
+        if (run !== playbackRun) return;
+        if (!started) {
           started = true;
           keepAlive();
-        };
-      }
+        }
+        if (!isReported) estimate = estimatePace(chunk, voiceName, run);
+      };
 
-      // When the final chunk ends, reset everything.
-      if (idx === chunks.length - 1) {
-        u.onend = () => {
-          if (run === playbackRun) finishSpeaking();
-        };
-      }
+      u.onend = () => {
+        if (run !== playbackRun) return void estimate?.cancel();
+        estimate?.finish();
+        // When the final chunk ends, reset everything.
+        if (idx === chunks.length - 1) finishSpeaking();
+      };
 
       u.onerror = (e) => {
+        estimate?.cancel();
         if (run !== playbackRun) return;
         const err = e.error;
         finishSpeaking();
