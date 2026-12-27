@@ -12,6 +12,8 @@
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   const canUseHeart = AudioContext && window.Worker && window.WebAssembly;
   const heartVoice = "heart";
+  let heartIsQuick; // unknown until the graphics card has been checked
+  let voiceIsChosen = false; // someone picked a voice, so the default stays out of it
 
   // --- Grab the page elements we need ---
   const els = {
@@ -87,7 +89,9 @@
     // Reward known "natural / neural" voice families — the whole point of the
     // "as natural as possible" goal.
     if (/natural|neural/.test(name)) score += 30;
-    if (/google/.test(name)) score += 22;
+    // Google's online voices don't say which word they are on, so nothing would
+    // light up. Only the ones on the device get the bonus.
+    if (/google/.test(name) && v.localService) score += 22;
     if (/siri|premium|enhanced/.test(name)) score += 20;
 
     // Gentle nudge toward local voices as a tiebreaker: they need no network,
@@ -105,8 +109,15 @@
     return score;
   }
 
+  // Heart is the default only where a graphics card makes it quick. Until that is
+  // known, and on every other device, the best browser voice reads instead.
+  function defaultVoice() {
+    const nothingElse = heartIsQuick === false && !voices.length;
+    return canUseHeart && (heartIsQuick || nothingElse) ? heartVoice : "0";
+  }
+
   function loadVoices() {
-    const selection = els.voiceSelect.value || (canUseHeart ? heartVoice : "0");
+    const selection = els.voiceSelect.value;
     const previousVoice = voices[Number(selection)];
     voices = synth.getVoices().slice().sort((a, b) => scoreVoice(b) - scoreVoice(a));
     els.voiceSelect.replaceChildren();
@@ -122,7 +133,8 @@
     });
 
     const previousIndex = voices.findIndex(voice => previousVoice && voice.voiceURI === previousVoice.voiceURI);
-    els.voiceSelect.value = selection === heartVoice ? heartVoice : String(Math.max(0, previousIndex));
+    els.voiceSelect.value = !voiceIsChosen ? defaultVoice()
+      : selection === heartVoice ? heartVoice : String(Math.max(0, previousIndex));
     showVoiceHelp();
   }
 
@@ -384,7 +396,7 @@
     els.deliveryNote.textContent = {
       waiting: `The little T. rex brings it when you start. That can take a minute or two (about ${delivery.megabytes}\u00a0MB), then it stays here.`,
       walking: "Setting off…",
-      arrived: "It stays here, so next time is quick.",
+      arrived: heartIsQuick ? "It stays here, so next time is quick." : "It stays here, so it won’t need to download again.",
     }[state];
     showDeliveryPanel();
   }
@@ -567,6 +579,7 @@
       if (!controller.signal.aborted) {
         stopHumming();
         els.voiceSelect.value = "0";
+        voiceIsChosen = true;
         showVoiceHelp();
         els.voiceStatus.textContent = "Heart couldn’t read this. Tap Read it again to use your browser voice.";
       }
@@ -580,7 +593,7 @@
   }
 
   function loadHeartModule() {
-    heartModule ??= import("./natural-voice.mjs?v=3").catch(error => {
+    heartModule ??= import("./natural-voice.mjs?v=4").catch(error => {
       heartModule = undefined;
       throw error;
     });
@@ -603,13 +616,16 @@
 
   // Says what the first visit needs before anyone is left waiting for it.
   async function checkDelivery() {
-    const { megabytes, saved } = await (await loadHeartModule()).voiceDownload();
+    const { megabytes, saved, isQuick } = await (await loadHeartModule()).voiceDownload();
+    heartIsQuick = isQuick;
+    if (!voiceIsChosen) els.voiceSelect.value = defaultVoice();
     Object.assign(delivery, { megabytes, isFirst: !saved });
-    els.voiceHelp.textContent = saved
+    els.voiceHelp.textContent = (saved
       ? "Heart reads English. It is saved in this browser."
-      : `Heart reads English. The first use downloads about ${megabytes} MB, then it stays in this browser.`;
+      : `Heart reads English. The first use downloads about ${megabytes} MB, then it stays in this browser.`)
+      + (isQuick ? "" : " Each reading takes longer to start on this device.");
     if (delivery.state === "waiting") showDelivery("waiting");
-    else showDeliveryPanel();
+    showVoiceHelp();
   }
 
   function showVoiceHelp() {
@@ -735,6 +751,7 @@
      ---------------------------------------------------------------------- */
   els.speakBtn.addEventListener("click", speak);
   els.voiceSelect.addEventListener("change", () => {
+    voiceIsChosen = true;
     showVoiceHelp();
     els.voiceStatus.textContent = "";
   });

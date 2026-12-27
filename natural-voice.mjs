@@ -11,11 +11,14 @@ async function usesGraphicsCard() {
   return Boolean(adapter?.features.has("shader-f16"));
 }
 
-// What the first visit has to download, and whether this browser already has it.
+// What the first visit has to download, whether this browser already has it, and
+// whether readings start quickly. Without a graphics card each one takes about
+// 11 seconds to start.
 export async function voiceDownload() {
-  const [file, megabytes] = await usesGraphicsCard() ? ["model", 330] : ["model_quantized", 100];
+  const isQuick = await usesGraphicsCard();
+  const [file, megabytes] = isQuick ? ["model", 330] : ["model_quantized", 100];
   const saved = await caches.match(`https://huggingface.co/${model}/resolve/main/onnx/${file}.onnx`);
-  return { megabytes, saved: Boolean(saved) };
+  return { megabytes, saved: Boolean(saved), isQuick };
 }
 
 export function prepareHeart(audioCtx, onProgress) {

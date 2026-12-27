@@ -1,7 +1,9 @@
 # Read It Out Loud
 
 - Serve the repo over HTTP with `python -m http.server 8000`. GitHub Pages publishes the repository root from `main`. There is no build step or app backend.
-- `script.js` owns Say it dictation, device-voice playback, and the shared text box and controls. `natural-voice.mjs` handles the default Heart voice. Start model downloads during input or playback and keep synthesis browser-side.
+- `script.js` owns Say it dictation, device-voice playback, and the shared text box and controls. `natural-voice.mjs` handles the Heart voice. Start model downloads during input or playback and keep synthesis browser-side.
+- Heart is the default only with a supported graphics card, because each reading takes about 11 seconds to start without one. Everyone else starts on a browser voice (`defaultVoice` in `script.js`), and nothing downloads until they pick Heart.
+- The default browser voice has to report word timings or nothing lights up. On 2026-12-26 Chrome's online Google voices reported none, so `scoreVoice` gives them no bonus. Playwright hides those voices unless `--disable-extensions` and `--disable-component-extensions-with-background-pages` are removed.
 - The first visit is a long download, so the wait is part of the design. See "The wait" in `DESIGN.md`. The trail must show real progress only.
 - Graphics cards need the full size `fp32` model (325 MB). On 2026-12-26 the `fp16` file played silence and `q8f16` never finished a sentence. Listen to or measure the sound before trying a smaller one.
 - HeadTTS quits 10 seconds after its last progress report, which is shorter than some computers need to start the engine. `prepareHeart` keeps it waiting, and `heart-worker.mjs` reports real failures at once. Test voice changes with an empty browser profile, because a saved voice hides both problems.

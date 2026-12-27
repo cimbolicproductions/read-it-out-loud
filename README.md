@@ -40,7 +40,9 @@ always type your words instead.
 
 ## 🔊 Getting the most natural voice
 
-**Heart (natural)** is selected by default on supported browsers. It reads
+**Heart (natural)** is selected by default on computers with a supported graphics
+card. Without one, each reading takes about 11 seconds to start, so the page starts
+with a browser voice and nothing downloads. Heart stays in the Voice menu. It reads
 English with Kokoro speech and highlights each word using the model's timings.
 The first use downloads the voice and its playback engine: about 330 MB on a
 computer with a supported graphics card, or about 100 MB without one. The browser
@@ -61,7 +63,7 @@ engine assets download on demand.
 
 Available browser voices vary by device and operating system:
 
-- **Google Chrome / Microsoft Edge (desktop):** include high-quality "Google" and "Natural/Neural" voices — usually the best sounding.
+- **Google Chrome / Microsoft Edge (desktop):** include "Google" and "Natural/Neural" voices. The online Google voices don't report word timings, so the app doesn't pick them for you when another English voice is there.
 - **Safari on Mac / iPhone / iPad:** Siri-based voices sound very natural.
 - **Android:** Google's voices are built in and sound great.
 
